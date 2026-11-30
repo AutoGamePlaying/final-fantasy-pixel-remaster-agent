@@ -1,0 +1,27 @@
+{
+  "game": "ff1",
+  "table": "items",
+  "rows": [
+    {
+      "id": 10,
+      "name": "测试药水",
+      "kind": "Item",
+      "price": 30,
+      "cures": ["毒"],
+      "restores": {
+        "hp": 100
+      },
+      "revive": {
+        "hpPercent": 25
+      }
+    },
+    {
+      "id": 20,
+      "name": "测试剑",
+      "kind": "Weapon",
+      "price": 120,
+      "cures": [],
+      "restores": null
+    }
+  ]
+}

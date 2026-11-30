@@ -1,0 +1,58 @@
+{
+  "id": 3,
+  "name": "Map_TestTown",
+  "title": {
+    "ja": "テストの町",
+    "en": "Test Town",
+    "zhc": "测试镇"
+  },
+  "packageName": "Map_TestTown",
+  "assetName": "map_test_town",
+  "titleKey": "TEST_TOWN",
+  "areaId": 10,
+  "saveAvailable": true,
+  "width": 5,
+  "height": 5,
+  "chests": [],
+  "exits": [
+    {
+      "cell": [2, 3],
+      "name": "回测试洞窟",
+      "toMap": 2,
+      "toPoint": 1,
+      "kind": "goto"
+    }
+  ],
+  "events": [],
+  "jumps": [],
+  "npcs": [],
+  "hiddenItems": [],
+  "hiddenItemSkipped": 0,
+  "savePoints": [],
+  "restorePoints": [],
+  "moveAreas": [],
+  "collision": [
+    {
+      "name": "GroundCollision",
+      "width": 5,
+      "height": 5,
+      "rows": ["11111", "10001", "10001", "10001", "11111"]
+    }
+  ],
+  "damage": [],
+  "hiddenPassages": [],
+  "toLayers": [],
+  "unresolved": [],
+  "worldExits": [],
+  "points": [
+    {
+      "cell": [2, 2],
+      "id": null,
+      "point": 7,
+      "name": "镇口"
+    }
+  ],
+  "requiredStepsMin": 100,
+  "requiredStepsMax": 150,
+  "subtractSteps": 5
+}

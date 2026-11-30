@@ -1,0 +1,48 @@
+{
+  "id": 13,
+  "name": "Map_ChapterInn",
+  "title": {
+    "ja": "テストの宿",
+    "en": "Test Inn",
+    "zhc": "测试旅店"
+  },
+  "packageName": "Map_ChapterInn",
+  "assetName": "map_chapter_inn",
+  "titleKey": "TEST_CHAPTER_INN",
+  "areaId": 13,
+  "saveAvailable": true,
+  "width": 3,
+  "height": 3,
+  "chests": [],
+  "exits": [],
+  "events": [],
+  "jumps": [],
+  "hiddenItems": [],
+  "hiddenItemSkipped": 0,
+  "npcs": [],
+  "savePoints": [],
+  "restorePoints": [],
+  "moveAreas": [],
+  "collision": [
+    {
+      "name": "GroundCollision",
+      "width": 3,
+      "height": 3,
+      "rows": ["111", "101", "111"]
+    }
+  ],
+  "damage": [],
+  "hiddenPassages": [],
+  "toLayers": [],
+  "unresolved": [],
+  "worldExits": [],
+  "points": [
+    {
+      "id": 7,
+      "cell": [1, 1]
+    }
+  ],
+  "requiredStepsMin": 100,
+  "requiredStepsMax": 150,
+  "subtractSteps": 5
+}

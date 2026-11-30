@@ -1,0 +1,94 @@
+{
+  "game": "ff5",
+  "table": "treasures",
+  "rows": [
+    {
+      "id": 11,
+      "areaId": 51,
+      "mapId": 501,
+      "cell": [1, 1],
+      "hidden": false,
+      "contentId": 71,
+      "contentName": "测试药水",
+      "count": 1,
+      "flag": "11"
+    },
+    {
+      "id": 12,
+      "areaId": 51,
+      "mapId": 501,
+      "cell": [6, 1],
+      "hidden": false,
+      "contentId": 72,
+      "contentName": "测试解毒药",
+      "count": 1,
+      "flag": "12"
+    },
+    {
+      "id": 13,
+      "areaId": 51,
+      "mapId": 501,
+      "cell": [6, 6],
+      "hidden": false,
+      "contentId": 73,
+      "contentName": "测试以太",
+      "count": 1,
+      "flag": "13"
+    },
+    {
+      "id": 14,
+      "areaId": 51,
+      "mapId": 501,
+      "cell": [1, 6],
+      "hidden": false,
+      "contentId": 74,
+      "contentName": "测试凤凰尾",
+      "count": 1,
+      "flag": "14"
+    },
+    {
+      "id": 16,
+      "areaId": 51,
+      "mapId": 501,
+      "cell": [2, 2],
+      "hidden": false,
+      "contentId": 72,
+      "contentName": "测试解毒药",
+      "count": 1,
+      "flag": "16"
+    },
+    {
+      "id": 15,
+      "areaId": 51,
+      "mapId": 501,
+      "cell": [2, 2],
+      "hidden": true,
+      "contentId": 75,
+      "contentName": "测试手裏剑",
+      "count": 1,
+      "flag": "15"
+    },
+    {
+      "id": 76,
+      "areaId": 51,
+      "mapId": 501,
+      "cell": [4, 4],
+      "hidden": true,
+      "contentId": 76,
+      "contentName": "测试隐藏甲",
+      "count": 1,
+      "flag": null
+    },
+    {
+      "id": 77,
+      "areaId": 51,
+      "mapId": 501,
+      "cell": [4, 4],
+      "hidden": true,
+      "contentId": 77,
+      "contentName": "测试隐藏乙",
+      "count": 1,
+      "flag": null
+    }
+  ]
+}

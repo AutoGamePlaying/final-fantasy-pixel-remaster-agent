@@ -1,0 +1,28 @@
+# FINAL FANTASY V Pixel Remaster Chapter 1 offline planning preset.
+# Enables only data/plan/status tools: the model reads facts, submits the chapter plan, and checks status without controlling the game.
+
+[run]
+game = "ff5"
+chapter = "1"
+
+[agent]
+name = "FF5 第 1 章规划"
+description = "为 FF5 第 1 章编写整章计划并在假游戏预跑，只读事实和攻略，不操作游戏"
+system_prompt_file = "prompts/ff5-ch1-plan-system.md"
+task_file = "prompts/ff5-ch1-plan-task.md"
+# Full-chapter planning accumulates long fact sheets and walkthrough text; enable compaction to summarize earlier large tool outputs.
+compaction = true
+
+[policy]
+categories = ["data", "plan", "status"]
+
+[budget]
+# Offline planning reads data only and never runs the executor: read facts first, revise and resubmit on rejection.
+# 150 model calls leave room for iterative reads/edits/submissions; full context each call needs ~20M tokens per chapter (M7 experience);
+# 2 hours wall-clock suffices for one chapter plan (including sim preflight per submission); timing out indicates a stall.
+max_model_calls = 150
+max_tokens = 20000000
+max_wall_clock_seconds = 7200
+
+[module]
+args_append = ["ff5"]

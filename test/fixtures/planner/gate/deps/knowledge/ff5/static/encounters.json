@@ -1,0 +1,30 @@
+{
+  "game": "ff5",
+  "table": "encounters",
+  "rows": [
+    {
+      "scope": "map",
+      "mapId": 501,
+      "areaId": null,
+      "groupId": 901,
+      "weight": 100,
+      "monsterIds": [61]
+    },
+    {
+      "scope": "map",
+      "mapId": 501,
+      "areaId": null,
+      "groupId": 902,
+      "weight": 100,
+      "monsterIds": [62]
+    },
+    {
+      "scope": "map",
+      "mapId": 501,
+      "areaId": null,
+      "groupId": 903,
+      "weight": 100,
+      "monsterIds": [63]
+    }
+  ]
+}

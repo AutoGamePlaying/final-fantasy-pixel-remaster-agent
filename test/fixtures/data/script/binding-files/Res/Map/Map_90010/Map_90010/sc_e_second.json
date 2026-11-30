@@ -1,0 +1,56 @@
+{
+  "Name": "sc_e_second",
+  "Segments": [
+    {
+      "Label": "Main",
+      "EntryPoint": 0,
+      "Count": 4
+    }
+  ],
+  "Mnemonics": [
+    {
+      "label": "",
+      "mnemonic": "Branch",
+      "type": 1,
+      "comment": "",
+      "operands": {
+        "iValues": [20, 1, 3],
+        "rValues": [],
+        "sValues": ["ScenarioFlag1", "＝", "imm"]
+      }
+    },
+    {
+      "label": "",
+      "mnemonic": "SetFlag",
+      "type": 1,
+      "comment": "",
+      "operands": {
+        "iValues": [21],
+        "rValues": [],
+        "sValues": ["ScenarioFlag1"]
+      }
+    },
+    {
+      "label": "",
+      "mnemonic": "Exit",
+      "type": 1,
+      "comment": "",
+      "operands": {
+        "iValues": [],
+        "rValues": [],
+        "sValues": []
+      }
+    },
+    {
+      "label": "",
+      "mnemonic": "Exit",
+      "type": 1,
+      "comment": "",
+      "operands": {
+        "iValues": [],
+        "rValues": [],
+        "sValues": []
+      }
+    }
+  ]
+}

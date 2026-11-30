@@ -1,0 +1,48 @@
+{
+  "game": "ff1",
+  "table": "maps",
+  "rows": [
+    {
+      "id": 1,
+      "name": "Map_TestWorld",
+      "areaId": 30,
+      "areaName": "测试世界",
+      "areaType": "0"
+    },
+    {
+      "id": 2,
+      "name": "Map_TestCave",
+      "areaId": 20,
+      "areaName": "测试洞窟",
+      "areaType": "1"
+    },
+    {
+      "id": 3,
+      "name": "Map_TestTown",
+      "areaId": 10,
+      "areaName": "测试镇",
+      "areaType": "1"
+    },
+    {
+      "id": 4,
+      "name": "Map_BadData",
+      "areaId": 40,
+      "areaName": "坏数据",
+      "areaType": null
+    },
+    {
+      "id": 5,
+      "name": "Map_TestCorridor",
+      "areaId": 50,
+      "areaName": "测试走廊",
+      "areaType": "1"
+    },
+    {
+      "id": 6,
+      "name": "Map_TestSea",
+      "areaId": 60,
+      "areaName": "测试海",
+      "areaType": "0"
+    }
+  ]
+}

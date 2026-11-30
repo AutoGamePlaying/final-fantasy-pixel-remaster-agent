@@ -1,0 +1,34 @@
+{
+  "Name": "sc_station_interruption_after",
+  "Segments": [
+    {
+      "Label": "Main",
+      "EntryPoint": 0,
+      "Count": 2
+    }
+  ],
+  "Mnemonics": [
+    {
+      "label": "Main",
+      "mnemonic": "ChangeMap",
+      "type": 1,
+      "comment": "",
+      "operands": {
+        "iValues": [16, 1],
+        "rValues": [],
+        "sValues": []
+      }
+    },
+    {
+      "label": "",
+      "mnemonic": "Exit",
+      "type": 1,
+      "comment": "",
+      "operands": {
+        "iValues": [],
+        "rValues": [],
+        "sValues": []
+      }
+    }
+  ]
+}

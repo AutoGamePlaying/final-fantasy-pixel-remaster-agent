@@ -1,0 +1,13 @@
+{
+  "game": "ff1",
+  "table": "shops",
+  "rows": [
+    {
+      "id": 100,
+      "mapId": 10,
+      "areaName": "测试营地",
+      "kind": "Item",
+      "products": [{ "itemId": 10, "name": "测试药水", "price": 30 }]
+    }
+  ]
+}

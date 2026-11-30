@@ -1,0 +1,4 @@
+id,mes_id_name,boss,exp,gil,abp
+61,MSG_TEST_BOSS,1,300,150,10
+62,MSG_TEST_STRONG,0,120,60,4
+63,MSG_TEST_MINION,0,40,20,1

@@ -1,0 +1,25 @@
+{
+  "version": 2,
+  "summary": "测试双阶段首领",
+  "roles": { "角色甲": "治疗", "角色乙": "黑魔" },
+  "phases": [
+    {
+      "name": "护盾阶段",
+      "when": "enemy(9001).alive",
+      "rules": [
+        {
+          "who": "角色甲",
+          "if": "ally.any(hp_pct < 60)",
+          "do": "白魔法:测试治疗术",
+          "to": "ally.lowest(hp_pct)"
+        },
+        { "who": "all", "do": "防御" }
+      ]
+    },
+    {
+      "name": "破盾阶段",
+      "when": "not enemy(9001).alive",
+      "rules": [{ "who": "all", "do": "攻击", "to": "enemy.boss" }]
+    }
+  ]
+}

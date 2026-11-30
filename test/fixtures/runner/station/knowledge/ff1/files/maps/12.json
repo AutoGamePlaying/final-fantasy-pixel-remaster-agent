@@ -1,0 +1,56 @@
+{
+  "id": 12,
+  "name": "Map_StationRoad",
+  "title": {
+    "ja": "テストの道",
+    "en": "Test Road",
+    "zhc": "测试道路"
+  },
+  "packageName": "Map_StationRoad",
+  "assetName": "map_station_road",
+  "titleKey": "TEST_STATION_ROAD",
+  "areaId": 12,
+  "saveAvailable": false,
+  "width": 7,
+  "height": 3,
+  "chests": [],
+  "exits": [
+    {
+      "cell": [5, 1],
+      "name": "去测试旅店",
+      "toMap": 13,
+      "toPoint": 7,
+      "kind": "goto"
+    }
+  ],
+  "events": [],
+  "jumps": [],
+  "npcs": [],
+  "hiddenItems": [],
+  "hiddenItemSkipped": 0,
+  "savePoints": [],
+  "restorePoints": [],
+  "moveAreas": [],
+  "collision": [
+    {
+      "name": "GroundCollision",
+      "width": 7,
+      "height": 3,
+      "rows": ["1111111", "1000001", "1111111"]
+    }
+  ],
+  "damage": [],
+  "hiddenPassages": [],
+  "toLayers": [],
+  "unresolved": [],
+  "worldExits": [],
+  "points": [
+    {
+      "id": 50,
+      "cell": [1, 1]
+    }
+  ],
+  "requiredStepsMin": 100,
+  "requiredStepsMax": 150,
+  "subtractSteps": 5
+}

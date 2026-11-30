@@ -1,0 +1,34 @@
+{
+  "Name": "sc_e_job",
+  "Segments": [
+    {
+      "Label": "Main",
+      "EntryPoint": 0,
+      "Count": 2
+    }
+  ],
+  "Mnemonics": [
+    {
+      "label": "Main",
+      "mnemonic": "SysCall",
+      "type": 1,
+      "comment": "",
+      "operands": {
+        "iValues": [],
+        "rValues": [],
+        "sValues": ["ジョブ開放：試験職"]
+      }
+    },
+    {
+      "label": "",
+      "mnemonic": "Exit",
+      "type": 1,
+      "comment": "",
+      "operands": {
+        "iValues": [],
+        "rValues": [],
+        "sValues": []
+      }
+    }
+  ]
+}

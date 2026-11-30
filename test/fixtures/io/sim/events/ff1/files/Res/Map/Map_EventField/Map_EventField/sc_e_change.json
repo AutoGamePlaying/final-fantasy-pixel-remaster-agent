@@ -1,0 +1,45 @@
+{
+  "Name": "sc_e_change",
+  "Segments": [
+    {
+      "Label": "Main",
+      "EntryPoint": 0,
+      "Count": 3
+    }
+  ],
+  "Mnemonics": [
+    {
+      "label": "Main",
+      "mnemonic": "ChangeScript",
+      "type": 1,
+      "comment": "",
+      "operands": {
+        "iValues": [],
+        "rValues": [],
+        "sValues": ["sc_e_changed"]
+      }
+    },
+    {
+      "label": "",
+      "mnemonic": "SetFlag",
+      "type": 1,
+      "comment": "",
+      "operands": {
+        "iValues": [70],
+        "rValues": [],
+        "sValues": ["ScenarioFlag1"]
+      }
+    },
+    {
+      "label": "",
+      "mnemonic": "Exit",
+      "type": 1,
+      "comment": "",
+      "operands": {
+        "iValues": [],
+        "rValues": [],
+        "sValues": []
+      }
+    }
+  ]
+}

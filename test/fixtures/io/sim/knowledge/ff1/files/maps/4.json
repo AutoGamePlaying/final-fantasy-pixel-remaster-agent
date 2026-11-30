@@ -1,0 +1,51 @@
+{
+  "id": 4,
+  "name": "Map_BadData",
+  "title": {
+    "ja": null,
+    "en": "Bad Data",
+    "zhc": "坏数据"
+  },
+  "packageName": "Map_BadData",
+  "assetName": "map_bad_data",
+  "titleKey": "BAD_DATA",
+  "areaId": 40,
+  "saveAvailable": false,
+  "width": null,
+  "height": null,
+  "chests": [],
+  "exits": [
+    {
+      "cell": [0, 0],
+      "name": "去不存在的地图",
+      "toMap": 99,
+      "toPoint": 1,
+      "kind": "goto"
+    },
+    {
+      "cell": [1, 1],
+      "name": "去没有落点的地图",
+      "toMap": 3,
+      "toPoint": 99,
+      "kind": "goto"
+    }
+  ],
+  "events": [],
+  "jumps": [],
+  "npcs": [],
+  "hiddenItems": [],
+  "hiddenItemSkipped": 0,
+  "savePoints": [],
+  "restorePoints": [],
+  "moveAreas": [],
+  "collision": [],
+  "damage": [],
+  "hiddenPassages": [],
+  "toLayers": [],
+  "unresolved": [],
+  "worldExits": [],
+  "points": [],
+  "requiredStepsMin": 100,
+  "requiredStepsMax": 150,
+  "subtractSteps": 5
+}

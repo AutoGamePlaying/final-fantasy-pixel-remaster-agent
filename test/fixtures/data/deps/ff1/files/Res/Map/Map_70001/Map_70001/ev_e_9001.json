@@ -1,0 +1,50 @@
+{
+  "layers": [
+    {
+      "name": "TestEventLayer",
+      "type": "objectgroup",
+      "objects": [
+        {
+          "gid": 20,
+          "x": 128,
+          "y": 64,
+          "width": 16,
+          "height": 16,
+          "name": "sc_test_disk:测试事件",
+          "properties": [
+            { "name": "object_type", "value": 2 },
+            { "name": "script_id", "value": 902 },
+            { "name": "entity_id", "value": 50 }
+          ]
+        },
+        {
+          "gid": 22,
+          "x": 128,
+          "y": 32,
+          "width": 16,
+          "height": 16,
+          "name": "测试首领",
+          "properties": [
+            { "name": "object_type", "value": 10 },
+            { "name": "script_id", "value": 903 },
+            { "name": "entity_id", "value": 41 },
+            { "name": "collision", "value": true }
+          ]
+        },
+        {
+          "gid": 21,
+          "x": 32,
+          "y": 64,
+          "width": 16,
+          "height": 16,
+          "name": "测试店员",
+          "properties": [
+            { "name": "object_type", "value": 17 },
+            { "name": "entity_id", "value": 31 },
+            { "name": "product_group_id", "value": 9 }
+          ]
+        }
+      ]
+    }
+  ]
+}

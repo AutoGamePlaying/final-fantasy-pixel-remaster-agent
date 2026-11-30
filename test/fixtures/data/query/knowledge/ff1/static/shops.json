@@ -1,0 +1,20 @@
+{
+  "game": "ff1",
+  "table": "shops",
+  "rows": [
+    {
+      "id": 100,
+      "mapId": 2,
+      "areaName": "错误地点",
+      "kind": "Item",
+      "products": [{ "itemId": 10, "name": "测试药水", "price": 30 }]
+    },
+    {
+      "id": 101,
+      "mapId": 2,
+      "areaName": "无人商店",
+      "kind": "Weapon",
+      "products": [{ "itemId": 20, "name": "测试剑", "price": 120 }]
+    }
+  ]
+}

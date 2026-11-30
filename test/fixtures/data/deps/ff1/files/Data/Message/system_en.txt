@@ -1,0 +1,6 @@
+ITEM_TEST_SWORD	<IC_TEST>Test Sword
+ITEM_TEST_POTION	Test Potion
+ITEM_TEST_GIL	Test Gil
+MAP_TEST	Test Garden
+WORLD_TEST	Test World
+TEST_POISON	Test Poison

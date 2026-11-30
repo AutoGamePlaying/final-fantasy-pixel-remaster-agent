@@ -1,0 +1,45 @@
+{
+  "Name": "sc_e_gate_preflight",
+  "Segments": [
+    {
+      "Label": "Main",
+      "EntryPoint": 0,
+      "Count": 3
+    }
+  ],
+  "Mnemonics": [
+    {
+      "label": "Main",
+      "mnemonic": "SetFlag",
+      "type": 1,
+      "comment": "",
+      "operands": {
+        "iValues": [2],
+        "rValues": [],
+        "sValues": ["GateFlag"]
+      }
+    },
+    {
+      "label": "",
+      "mnemonic": "Msg",
+      "type": 1,
+      "comment": "",
+      "operands": {
+        "iValues": [0, 0],
+        "rValues": [],
+        "sValues": ["GATE_PREFLIGHT"]
+      }
+    },
+    {
+      "label": "",
+      "mnemonic": "Exit",
+      "type": 1,
+      "comment": "",
+      "operands": {
+        "iValues": [],
+        "rValues": [],
+        "sValues": []
+      }
+    }
+  ]
+}

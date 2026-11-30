@@ -1,0 +1,45 @@
+{
+  "Name": "sc_e_door_after",
+  "Segments": [
+    {
+      "Label": "Main",
+      "EntryPoint": 0,
+      "Count": 3
+    }
+  ],
+  "Mnemonics": [
+    {
+      "label": "",
+      "mnemonic": "SysCall",
+      "type": 1,
+      "comment": "",
+      "operands": {
+        "iValues": [],
+        "rValues": [],
+        "sValues": ["戦闘結果取得"]
+      }
+    },
+    {
+      "label": "",
+      "mnemonic": "SetFlag",
+      "type": 1,
+      "comment": "",
+      "operands": {
+        "iValues": [25],
+        "rValues": [],
+        "sValues": ["ScenarioFlag1"]
+      }
+    },
+    {
+      "label": "",
+      "mnemonic": "Exit",
+      "type": 1,
+      "comment": "",
+      "operands": {
+        "iValues": [],
+        "rValues": [],
+        "sValues": []
+      }
+    }
+  ]
+}

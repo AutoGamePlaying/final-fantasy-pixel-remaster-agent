@@ -1,0 +1,22 @@
+{
+  "game": "ff1",
+  "table": "encounters",
+  "rows": [
+    {
+      "scope": "map",
+      "mapId": 11,
+      "areaId": 11,
+      "groupId": 900,
+      "weight": 100,
+      "monsterIds": [61]
+    },
+    {
+      "scope": "area",
+      "mapId": 12,
+      "areaId": 12,
+      "groupId": 901,
+      "weight": 100,
+      "monsterIds": [60]
+    }
+  ]
+}

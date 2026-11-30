@@ -1,0 +1,57 @@
+{
+  "id": 16,
+  "name": "Map_StationInterruptionTarget",
+  "title": {
+    "ja": "テスト中断後",
+    "en": "Test After Interruption",
+    "zhc": "测试中断后地图"
+  },
+  "packageName": "Map_StationInterruptionTarget",
+  "assetName": "map_station_interruption_target",
+  "titleKey": "TEST_STATION_INTERRUPTION_TARGET",
+  "areaId": 16,
+  "saveAvailable": false,
+  "width": 5,
+  "height": 3,
+  "chests": [
+    {
+      "cell": [2, 1],
+      "name": "测试战斗后的宝箱",
+      "contentId": 10,
+      "contentNum": 1,
+      "flagId": 160,
+      "hidden": false
+    }
+  ],
+  "exits": [],
+  "events": [],
+  "jumps": [],
+  "npcs": [],
+  "hiddenItems": [],
+  "hiddenItemSkipped": 0,
+  "savePoints": [],
+  "restorePoints": [],
+  "moveAreas": [],
+  "collision": [
+    {
+      "name": "GroundCollision",
+      "width": 5,
+      "height": 3,
+      "rows": ["11111", "10001", "11111"]
+    }
+  ],
+  "damage": [],
+  "hiddenPassages": [],
+  "toLayers": [],
+  "unresolved": [],
+  "worldExits": [],
+  "points": [
+    {
+      "id": 1,
+      "cell": [1, 1]
+    }
+  ],
+  "requiredStepsMin": 100,
+  "requiredStepsMax": 150,
+  "subtractSteps": 5
+}

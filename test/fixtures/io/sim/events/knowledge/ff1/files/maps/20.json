@@ -1,0 +1,128 @@
+{
+  "id": 20,
+  "name": "Map_Flow",
+  "title": {
+    "ja": "テスト流れ",
+    "en": "Test Flow",
+    "zhc": "测试流程"
+  },
+  "packageName": "Map_Flow",
+  "assetName": "map_flow",
+  "titleKey": "TEST_FLOW",
+  "areaId": 20,
+  "saveAvailable": true,
+  "width": 8,
+  "height": 8,
+  "chests": [],
+  "exits": [],
+  "events": [
+    {
+      "file": "ev_flow_talk.json",
+      "name": "流程对话事件",
+      "cell": [1, 1],
+      "rect": {
+        "x1": 1,
+        "y1": 1,
+        "x2": 1,
+        "y2": 1
+      },
+      "scriptId": 2001,
+      "objectType": 2,
+      "entityId": 201,
+      "encounterGroupId": null,
+      "monsterIds": null,
+      "layer": null,
+      "condition": null,
+      "inline": false
+    },
+    {
+      "file": "ev_flow_choice.json",
+      "name": "流程选项事件",
+      "cell": [5, 1],
+      "rect": {
+        "x1": 5,
+        "y1": 1,
+        "x2": 5,
+        "y2": 1
+      },
+      "scriptId": 2002,
+      "objectType": 2,
+      "entityId": 202,
+      "encounterGroupId": null,
+      "monsterIds": null,
+      "layer": null,
+      "condition": null,
+      "inline": false
+    },
+    {
+      "file": "ev_flow_battle.json",
+      "name": "流程战斗事件",
+      "cell": [6, 1],
+      "rect": {
+        "x1": 6,
+        "y1": 1,
+        "x2": 6,
+        "y2": 1
+      },
+      "scriptId": 2003,
+      "objectType": 2,
+      "entityId": 203,
+      "encounterGroupId": null,
+      "monsterIds": null,
+      "layer": null,
+      "condition": null,
+      "inline": false
+    },
+    {
+      "file": "ev_flow_bad.json",
+      "name": "流程不支持事件",
+      "cell": [7, 6],
+      "rect": {
+        "x1": 7,
+        "y1": 6,
+        "x2": 7,
+        "y2": 6
+      },
+      "scriptId": 2004,
+      "objectType": 2,
+      "entityId": 204,
+      "encounterGroupId": null,
+      "monsterIds": null,
+      "layer": null,
+      "condition": null,
+      "inline": false
+    }
+  ],
+  "jumps": [],
+  "npcs": [],
+  "hiddenItems": [],
+  "hiddenItemSkipped": 0,
+  "savePoints": [],
+  "restorePoints": [],
+  "moveAreas": [],
+  "collision": [
+    {
+      "name": "GroundCollision",
+      "width": 8,
+      "height": 8,
+      "rows": [
+        "11111111",
+        "11111111",
+        "11111111",
+        "11111111",
+        "11111111",
+        "11111111",
+        "11111111",
+        "11111111"
+      ]
+    }
+  ],
+  "damage": [],
+  "hiddenPassages": [],
+  "toLayers": [],
+  "unresolved": [],
+  "worldExits": [],
+  "requiredStepsMin": 100,
+  "requiredStepsMax": 150,
+  "subtractSteps": 5
+}

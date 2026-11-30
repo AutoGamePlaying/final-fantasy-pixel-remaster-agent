@@ -1,0 +1,92 @@
+{
+  "id": 12,
+  "name": "Map_Puppet",
+  "title": {
+    "ja": "テスト木偶",
+    "en": "Test Puppet",
+    "zhc": "测试木偶"
+  },
+  "packageName": "Map_Puppet",
+  "assetName": "map_puppet",
+  "titleKey": "TEST_PUPPET",
+  "areaId": 12,
+  "saveAvailable": false,
+  "width": 8,
+  "height": 8,
+  "chests": [],
+  "exits": [
+    {
+      "cell": [4, 1],
+      "name": "木偶踩格事件出口",
+      "toMap": 10,
+      "toPoint": 1,
+      "kind": "event",
+      "layer": null,
+      "condition": null
+    }
+  ],
+  "events": [
+    {
+      "file": "ev_puppet_trigger.json",
+      "name": "木偶踩格事件",
+      "cell": [4, 1],
+      "rect": {
+        "x1": 4,
+        "y1": 1,
+        "x2": 4,
+        "y2": 1
+      },
+      "scriptId": 1202,
+      "objectType": 2,
+      "entityId": 60,
+      "encounterGroupId": null,
+      "monsterIds": null,
+      "layer": null,
+      "condition": null,
+      "inline": false
+    }
+  ],
+  "jumps": [],
+  "npcs": [
+    {
+      "cell": [1, 1],
+      "name": "木偶NPC",
+      "objectType": 6,
+      "file": "entity_default.json",
+      "entityId": 42,
+      "messageKey": null,
+      "scriptId": 0,
+      "shopId": null
+    }
+  ],
+  "hiddenItems": [],
+  "hiddenItemSkipped": 0,
+  "savePoints": [],
+  "restorePoints": [],
+  "moveAreas": [],
+  "collision": [
+    {
+      "name": "GroundCollision",
+      "width": 8,
+      "height": 8,
+      "rows": [
+        "00000000",
+        "00000000",
+        "00000000",
+        "00000000",
+        "00000000",
+        "00000000",
+        "00000000",
+        "00000000"
+      ]
+    }
+  ],
+  "damage": [],
+  "hiddenPassages": [],
+  "toLayers": [],
+  "unresolved": [],
+  "worldExits": [],
+  "requiredStepsMin": 100,
+  "requiredStepsMax": 150,
+  "subtractSteps": 5
+}

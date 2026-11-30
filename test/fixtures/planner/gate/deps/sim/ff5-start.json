@@ -1,0 +1,39 @@
+{
+  "game": "ff5",
+  "position": {
+    "mapId": 501,
+    "cell": [2, 0],
+    "facing": "Right"
+  },
+  "party": [
+    {
+      "name": "测试勇者",
+      "job": "自由人",
+      "level": 1,
+      "hp": 30,
+      "maxHp": 30,
+      "mp": 5,
+      "maxMp": 5,
+      "statuses": [],
+      "skills": []
+    }
+  ],
+  "inventory": [],
+  "gil": 0,
+  "flags": [],
+  "bestiary": [],
+  "openedChests": [],
+  "triggeredEvents": [],
+  "clockMs": 0,
+  "sources": {
+    "position": "自编 fixture：地图 501 的 (0,0)，用于假游戏预跑",
+    "party": "自编 fixture：一名 1 级自由人",
+    "inventory": "自编 fixture：空背包",
+    "gil": "自编 fixture：0 金币",
+    "flags": "自编 fixture：没有剧情旗标",
+    "bestiary": "自编 fixture：图鉴为空",
+    "openedChests": "自编 fixture：没有开过的宝箱",
+    "triggeredEvents": "自编 fixture：没有触发过的一次性事件",
+    "clockMs": "自编 fixture：假时钟从 0 开始"
+  }
+}

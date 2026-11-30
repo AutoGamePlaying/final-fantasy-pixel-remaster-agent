@@ -1,0 +1,830 @@
+{
+  "full": {
+    "sample": {
+      "ok": true,
+      "sample": {
+        "scene": {
+          "name": "测试场景",
+          "state": "Player"
+        },
+        "user": {
+          "mapId": 101,
+          "areaId": 7,
+          "area": "MSG_MAP_NAME_TEST",
+          "areaType": 1,
+          "areaText": "测试村",
+          "locationText": "广场",
+          "gil": 1234,
+          "wins": 8,
+          "escapes": 2,
+          "chests": 3,
+          "saves": 4
+        },
+        "party": [
+          {
+            "id": 1,
+            "name": "角色甲",
+            "job": 1,
+            "jobName": "测试职业",
+            "lv": 12,
+            "hp": 80,
+            "maxHp": 100,
+            "mp": 20,
+            "maxMp": 30,
+            "status": ["毒"],
+            "abilities": [
+              {
+                "name": "测试魔法",
+                "type": 1,
+                "mp": 4
+              }
+            ]
+          },
+          {
+            "id": 2,
+            "name": "角色乙",
+            "job": 2,
+            "jobName": "测试职业二",
+            "lv": 11,
+            "hp": 70,
+            "maxHp": 90,
+            "mp": 10,
+            "maxMp": 20,
+            "status": [],
+            "abilities": []
+          }
+        ],
+        "field": {
+          "cell": [12, 8],
+          "moveState": "Walk"
+        },
+        "dialog": {
+          "open": true,
+          "playing": false,
+          "speaker": "角色乙",
+          "lines": ["测试台词一", "测试台词二"]
+        },
+        "choice": {
+          "select": {
+            "open": true,
+            "options": ["是", "否"],
+            "labels": ["是", "否"],
+            "cursor": 0
+          },
+          "multiple": {
+            "open": false,
+            "options": [],
+            "labels": [],
+            "cursor": null
+          }
+        },
+        "battle": {
+          "active": true,
+          "atb": "wait",
+          "enemies": [
+            {
+              "name": "木桩怪",
+              "id": 201,
+              "book": 12,
+              "hp": 30,
+              "maxHp": 40,
+              "mp": 0,
+              "status": [],
+              "boss": false
+            }
+          ],
+          "players": [
+            {
+              "name": "角色甲",
+              "id": 1,
+              "book": null,
+              "hp": 80,
+              "maxHp": 100,
+              "mp": 20,
+              "status": [],
+              "boss": false
+            }
+          ],
+          "notEscape": false,
+          "boss": false
+        },
+        "timer": {
+          "active": true,
+          "seconds": 71.5,
+          "paused": true
+        },
+        "gameover": {
+          "open": false,
+          "prompt": null,
+          "cursor": null,
+          "autosave": null
+        }
+      }
+    },
+    "items": {
+      "ok": true,
+      "items": {
+        "normal": [
+          {
+            "name": "测试药",
+            "count": 3
+          },
+          {
+            "name": "测试剑",
+            "count": 1
+          }
+        ],
+        "important": [
+          {
+            "name": "测试钥",
+            "count": 1
+          }
+        ]
+      }
+    },
+    "battlemenu": {
+      "ok": true,
+      "battlemenu": {
+        "battle": true,
+        "menuState": "CommandSelecting",
+        "commandState": "CommandSelect",
+        "actor": "角色甲",
+        "commands": [
+          {
+            "name": "攻击",
+            "id": 1,
+            "enabled": true
+          },
+          {
+            "name": "防御",
+            "id": 2,
+            "enabled": false
+          }
+        ],
+        "cursor": 0,
+        "target": {
+          "state": "Enemys",
+          "cursor": 1
+        },
+        "itemState": "UseSelect",
+        "items": [
+          {
+            "id": 77,
+            "name": "测试药",
+            "count": 3
+          }
+        ],
+        "itemCursor": 0,
+        "abilities": [
+          {
+            "name": "测试魔法",
+            "id": 301,
+            "mp": 4
+          }
+        ],
+        "abilityCursor": 0,
+        "abilityState": "AbilitySelect",
+        "ability": "测试魔法",
+        "shown": [
+          {
+            "name": "测试魔法",
+            "id": 301,
+            "mp": 4,
+            "focus": true
+          }
+        ],
+        "players": [
+          {
+            "name": "角色甲",
+            "id": 1,
+            "book": null,
+            "hp": 80,
+            "maxHp": 100,
+            "mp": 20,
+            "status": [],
+            "boss": false
+          }
+        ],
+        "enemies": [
+          {
+            "name": "木桩怪",
+            "id": 201,
+            "book": 12,
+            "hp": 30,
+            "maxHp": 40,
+            "mp": 0,
+            "status": ["毒"],
+            "boss": false
+          }
+        ],
+        "notEscape": false,
+        "boss": false
+      }
+    },
+    "encounters": {
+      "ok": true,
+      "encounters": {
+        "monsterSet": 3,
+        "parties": [
+          {
+            "id": 21,
+            "rate": 250,
+            "notEscape": false,
+            "monsters": [
+              {
+                "name": "木桩怪",
+                "book": 12
+              }
+            ]
+          }
+        ],
+        "region": {
+          "grid": 5,
+          "start": [1, 2],
+          "end": [9, 10],
+          "current": true,
+          "parties": [
+            {
+              "id": 22,
+              "rate": 100,
+              "notEscape": true,
+              "monsters": [
+                {
+                  "name": "测试鸟",
+                  "book": 13
+                }
+              ]
+            }
+          ]
+        },
+        "regions": [
+          {
+            "grid": 5,
+            "start": [1, 2],
+            "end": [9, 10],
+            "current": true,
+            "parties": [
+              {
+                "id": 22,
+                "rate": 100,
+                "notEscape": true,
+                "monsters": [
+                  {
+                    "name": "测试鸟",
+                    "book": 13
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "enabled": true,
+        "vehicle": {
+          "id": 4,
+          "encounter": false
+        },
+        "map": {
+          "scope": "area",
+          "grids": [5],
+          "parties": [
+            {
+              "id": 22,
+              "rate": 100,
+              "notEscape": true,
+              "monsters": [
+                {
+                  "name": "测试鸟",
+                  "book": 13
+                }
+              ]
+            }
+          ],
+          "debug": {
+            "setIds": [8, 9]
+          },
+          "error": null
+        }
+      }
+    },
+    "bestiary": {
+      "ok": true,
+      "bestiary": [
+        {
+          "id": 3,
+          "monster": 201,
+          "name": "木桩怪",
+          "scenario": 1,
+          "display": 1,
+          "habitat": 7,
+          "group": 12,
+          "groupType": 1
+        }
+      ]
+    },
+    "achievements": {
+      "ok": true,
+      "achievements": {
+        "defs": [
+          {
+            "id": 1,
+            "api": "test_api_10",
+            "type": 2,
+            "typeName": "Count",
+            "value": 10,
+            "condition": 0,
+            "platform": 1
+          }
+        ],
+        "account": [
+          {
+            "api": "test_api_10",
+            "achieved": false,
+            "current": 4,
+            "max": 10,
+            "name": "测试成就",
+            "description": "测试用成就"
+          }
+        ],
+        "save": {
+          "playTime": 3600,
+          "saveCount": 4,
+          "gil": 1234,
+          "totalGil": 5678,
+          "kills": 9,
+          "battles": 20,
+          "chests": 3,
+          "openChestCount": 3,
+          "hiddenItems": 1,
+          "treasure": [
+            {
+              "area": 7,
+              "name": "测试村",
+              "type": 1,
+              "total": 2,
+              "open": 1
+            }
+          ],
+          "members": [
+            {
+              "id": 1,
+              "name": "角色甲",
+              "level": 12,
+              "jobs": [
+                {
+                  "id": 1,
+                  "level": 12,
+                  "mastered": false
+                }
+              ]
+            }
+          ],
+          "releasedJobs": [1, 2],
+          "flags": {
+            "5": [1, 0, null, 0]
+          }
+        },
+        "bestiary": {
+          "entries": [
+            {
+              "number": 12,
+              "name": "木桩怪",
+              "registered": true,
+              "areas": [7]
+            }
+          ],
+          "areas": {
+            "7": "测试村"
+          }
+        }
+      }
+    },
+    "treasureflags": {
+      "ok": true,
+      "treasureflags": {
+        "flags": {
+          "12": true,
+          "13": false,
+          "14": null
+        },
+        "total": 3
+      }
+    },
+    "scenarioflags": {
+      "ok": true,
+      "scenarioflags": {
+        "ready": true,
+        "flags": {
+          "ScenarioFlag1[0]": 1,
+          "ScenarioFlag1[1]": 0,
+          "ScenarioFlag4[233]": true
+        },
+        "banks": {
+          "ScenarioFlag1": [0],
+          "ScenarioFlag2": [],
+          "ScenarioFlag3": [],
+          "ScenarioFlag4": [233]
+        },
+        "variables": {
+          "ScenarioVariable[0]": 3,
+          "AreaLocalVariable[2]": 5
+        },
+        "total": 3,
+        "variableTotal": 2
+      }
+    },
+    "vehicles": {
+      "ok": true,
+      "vehicles": {
+        "ready": true,
+        "list": [
+          {
+            "id": 4,
+            "type": 2,
+            "typeName": "Ship",
+            "map": 1,
+            "cell": [150, 89],
+            "layer": 0,
+            "direction": 2,
+            "enabled": true,
+            "riding": false
+          },
+          {
+            "id": 5,
+            "type": 9,
+            "typeName": "YellowChocobo",
+            "map": 101,
+            "cell": [12, 8],
+            "layer": 1,
+            "direction": 3,
+            "enabled": false,
+            "riding": true
+          }
+        ]
+      }
+    },
+    "bluemagic": {
+      "ok": true,
+      "bluemagic": {
+        "learned": [
+          {
+            "id": 392,
+            "name": "测试青魔法"
+          }
+        ],
+        "all": [
+          {
+            "id": 392,
+            "name": "测试青魔法",
+            "learnedBy": "怪物施放"
+          }
+        ]
+      }
+    },
+    "menu": {
+      "ok": true,
+      "menu": {
+        "open": true,
+        "state": "Command",
+        "commands": [
+          {
+            "id": "Item",
+            "name": "道具",
+            "enabled": true
+          },
+          {
+            "id": "Magic",
+            "name": "魔法",
+            "enabled": true
+          }
+        ],
+        "cursor": 0,
+        "partyCursor": 1,
+        "item": {
+          "state": "UseSelect",
+          "commandCursor": 0,
+          "selected": "测试药",
+          "rows": [
+            {
+              "name": "测试药",
+              "count": 3
+            }
+          ],
+          "listCursor": 0,
+          "targets": [
+            {
+              "name": "角色甲",
+              "hp": 80,
+              "maxHp": 100,
+              "mp": 20
+            }
+          ],
+          "targetCursor": 0,
+          "targetMode": "Single"
+        },
+        "magic": {
+          "state": "MagicList",
+          "character": "角色甲",
+          "commands": [
+            {
+              "name": "白魔法",
+              "enabled": true
+            }
+          ],
+          "commandCursor": 0,
+          "abilities": [
+            {
+              "name": "测试魔法",
+              "id": 301,
+              "mp": 4,
+              "usable": true
+            }
+          ],
+          "abilityIndex": 2,
+          "abilityCursor": 0,
+          "slotIds": [300, 301, null],
+          "contentIds": [300, 301, null],
+          "selectedId": 301,
+          "targets": [
+            {
+              "name": "角色甲",
+              "hp": 80,
+              "maxHp": 100,
+              "mp": 20
+            }
+          ],
+          "targetCursor": 0,
+          "targetMode": "All"
+        },
+        "equipment": {
+          "state": "Command",
+          "commandCursor": 1,
+          "slot": "Weapon",
+          "slots": [
+            {
+              "slot": "Weapon",
+              "item": "测试剑",
+              "enabled": true
+            }
+          ],
+          "slotCursor": 0,
+          "candidates": [
+            {
+              "name": "测试剑",
+              "count": 1
+            }
+          ],
+          "candidateCursor": 0
+        },
+        "job": {
+          "state": "Job",
+          "character": "角色甲",
+          "targetCursor": 0,
+          "jobCursor": 0,
+          "gridCursor": {
+            "row": 0,
+            "col": 1
+          },
+          "maxColumnCount": 4,
+          "maxRowCount": 3,
+          "targets": ["角色甲", "角色乙"],
+          "jobs": [
+            {
+              "index": 1,
+              "row": 0,
+              "col": 1,
+              "name": "测试职业",
+              "enabled": true,
+              "active": true,
+              "id": 1
+            }
+          ],
+          "popup": {
+            "open": true,
+            "job": "测试职业",
+            "confirm": "确定吗",
+            "cursor": 0,
+            "commands": [
+              {
+                "name": "是",
+                "enabled": true
+              }
+            ]
+          }
+        }
+      }
+    },
+    "saveui": {
+      "ok": true,
+      "saveui": {
+        "open": true,
+        "current": 20,
+        "cursor": 2,
+        "slots": [21, 22, 1, 2, 20]
+      }
+    },
+    "shop": {
+      "ok": true,
+      "shop": {
+        "open": true,
+        "state": "SelectProduct",
+        "commands": ["Buy", "Sell"],
+        "commandCursor": 0,
+        "products": [
+          {
+            "name": "测试剑",
+            "id": 88,
+            "buy": 500,
+            "type": "Weapon"
+          }
+        ],
+        "listCursor": 0,
+        "party": [
+          {
+            "name": "角色甲",
+            "canEquip": true,
+            "up": true,
+            "down": false,
+            "equipped": false
+          }
+        ],
+        "rows": [
+          {
+            "name": "测试剑",
+            "price": "500",
+            "have": "1",
+            "canSelect": true,
+            "focus": true
+          }
+        ],
+        "cursor": 0,
+        "trade": {
+          "count": 2,
+          "max": 9,
+          "price": 1000
+        }
+      }
+    },
+    "textinput": {
+      "ok": true,
+      "textinput": {
+        "open": true,
+        "fields": [
+          {
+            "name": "测试输入框",
+            "text": "角色甲",
+            "focused": true
+          }
+        ]
+      }
+    },
+    "gameover": {
+      "ok": true,
+      "gameover": {
+        "open": true,
+        "prompt": "continue",
+        "cursor": 0,
+        "autosave": {
+          "map": "测试村 1 层",
+          "label": "自动保存",
+          "time": "2026/11/22 1:00"
+        }
+      }
+    },
+    "config": {
+      "ok": true,
+      "config": {
+        "isKeepAutoBattle": false,
+        "battleModeIndex": 0,
+        "battleMode": "wait",
+        "battleSpeedIndex": 2,
+        "battleMessageSpeedIndex": 3,
+        "messageSpeed": 3,
+        "isAutoDash": 1,
+        "reequipIndex": 0,
+        "isCursorMemory": true,
+        "battleModeButton": 2,
+        "battleModeButtonName": "right",
+        "battleAuto": null
+      }
+    },
+    "monsters": {
+      "ok": true,
+      "monsters": [
+        {
+          "number": 12,
+          "monster": 201,
+          "name": "木桩怪",
+          "lv": 5,
+          "hp": 40,
+          "mp": 0,
+          "exp": 12,
+          "gil": 8,
+          "boss": false,
+          "species": 1,
+          "resistanceAttribute": 3,
+          "resistanceCondition": 4,
+          "attributes": [
+            {
+              "id": 2,
+              "name": "对冰属性抵抗力低",
+              "type": 1
+            }
+          ],
+          "conditions": ["毒"],
+          "drops": ["测试药"],
+          "steals": ["测试剑"]
+        }
+      ]
+    },
+    "title": {
+      "ok": true,
+      "title": {
+        "open": true,
+        "cursor": 1,
+        "commands": [
+          {
+            "id": "NewGame",
+            "name": "<IC_MENU>测试新游戏",
+            "defaultColor": true
+          },
+          {
+            "id": "LoadGame",
+            "name": "测试读取",
+            "defaultColor": true
+          }
+        ]
+      }
+    }
+  },
+  "missing": {
+    "sample": {
+      "ok": true,
+      "sample": {}
+    },
+    "items": {
+      "ok": true,
+      "items": {}
+    },
+    "battlemenu": {
+      "ok": true,
+      "battlemenu": {}
+    },
+    "encounters": {
+      "ok": true,
+      "encounters": {}
+    },
+    "bestiary": {
+      "ok": true
+    },
+    "achievements": {
+      "ok": true,
+      "achievements": {}
+    },
+    "treasureflags": {
+      "ok": true,
+      "treasureflags": {}
+    },
+    "scenarioflags": {
+      "ok": true,
+      "scenarioflags": {}
+    },
+    "vehicles": {
+      "ok": true,
+      "vehicles": {}
+    },
+    "bluemagic": {
+      "ok": true,
+      "bluemagic": {}
+    },
+    "menu": {
+      "ok": true,
+      "menu": {}
+    },
+    "saveui": {
+      "ok": true,
+      "saveui": {}
+    },
+    "shop": {
+      "ok": true,
+      "shop": {}
+    },
+    "textinput": {
+      "ok": true,
+      "textinput": {}
+    },
+    "gameover": {
+      "ok": true,
+      "gameover": {}
+    },
+    "config": {
+      "ok": true,
+      "config": {}
+    },
+    "monsters": {
+      "ok": true
+    },
+    "title": {
+      "ok": true
+    }
+  }
+}

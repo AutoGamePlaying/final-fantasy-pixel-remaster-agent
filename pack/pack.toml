@@ -1,0 +1,34 @@
+# AGP game pack definition for Final Fantasy Pixel Remaster (agp/docs/packs.md spec v1).
+# Currently ships only the offline planning module, requiring a local repo checkout and FFPR_DEPS;
+# [game] is omitted because this pack covers FF1-6 (Steam App IDs 1173770-1173820) and offline
+# planning does not read the game installation directory.
+
+format = 1
+
+[pack]
+id = "final-fantasy-pixel-remaster-agent"
+name = "FINAL FANTASY Pixel Remaster"
+version = "0.0.0"
+toolset_version = "ffpr-planning-1"
+
+[module]
+command = "node"
+args = ["src/host/cli/agp-module.ts"]
+cwd = "${env:FFPR_REPO}"
+env = { FFPR_DEPS = "${env:FFPR_DEPS}" }
+
+[[requires]]
+kind = "env"
+var = "FFPR_REPO"
+hint = "设置环境变量 FFPR_REPO 指向 final-fantasy-pixel-remaster-agent 仓库检出目录"
+
+[[requires]]
+kind = "env"
+var = "FFPR_DEPS"
+hint = "设置环境变量 FFPR_DEPS 指向 FFPR 运行数据目录（结构同仓库 .deps/）"
+
+[[requires]]
+kind = "command"
+name = "node"
+min_version = "24"
+hint = "需要 Node.js 24 及以上版本（node 在 PATH 中可用）"

@@ -1,0 +1,34 @@
+{
+  "Name": "sc_e_unknown_mode",
+  "Segments": [
+    {
+      "Label": "Main",
+      "EntryPoint": 0,
+      "Count": 2
+    }
+  ],
+  "Mnemonics": [
+    {
+      "label": "Main",
+      "mnemonic": "SetFlag",
+      "type": 1,
+      "comment": "",
+      "operands": {
+        "iValues": [72],
+        "rValues": [],
+        "sValues": ["ScenarioFlag1"]
+      }
+    },
+    {
+      "label": "",
+      "mnemonic": "Exit",
+      "type": 1,
+      "comment": "",
+      "operands": {
+        "iValues": [],
+        "rValues": [],
+        "sValues": []
+      }
+    }
+  ]
+}

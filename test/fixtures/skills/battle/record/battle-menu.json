@@ -1,0 +1,65 @@
+{
+  "battlemenu": {
+    "battle": true,
+    "menuState": "CommandSelecting",
+    "commandState": "None",
+    "actor": "<IC_TEST>角色甲",
+    "commands": [],
+    "cursor": 0,
+    "target": null,
+    "itemState": null,
+    "items": [],
+    "itemCursor": null,
+    "abilities": [],
+    "abilityCursor": null,
+    "abilityState": null,
+    "ability": null,
+    "shown": [],
+    "players": [
+      {
+        "name": "<IC_TEST>角色甲",
+        "id": 9001,
+        "book": null,
+        "hp": 40,
+        "maxHp": 100,
+        "mp": 10,
+        "status": ["Poison"],
+        "boss": false
+      },
+      {
+        "name": "角色乙",
+        "id": 9002,
+        "book": null,
+        "hp": 0,
+        "maxHp": 80,
+        "mp": 0,
+        "status": ["UnableFight"],
+        "boss": false
+      }
+    ],
+    "enemies": [
+      {
+        "name": "测试小怪",
+        "id": 9101,
+        "book": 9101,
+        "hp": 200,
+        "maxHp": 200,
+        "mp": 0,
+        "status": [],
+        "boss": false
+      },
+      {
+        "name": "",
+        "id": null,
+        "book": null,
+        "hp": 1,
+        "maxHp": 1,
+        "mp": null,
+        "status": [],
+        "boss": false
+      }
+    ],
+    "notEscape": false,
+    "boss": false
+  }
+}

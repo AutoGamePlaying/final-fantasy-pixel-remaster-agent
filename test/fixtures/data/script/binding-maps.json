@@ -1,0 +1,214 @@
+[
+  {
+    "id": 90010,
+    "name": "Map_90010",
+    "packageName": "Map_90010",
+    "events": [
+      {
+        "file": "entity.json",
+        "name": "sc_e_first",
+        "cell": [1, 1],
+        "rect": null,
+        "scriptId": 1,
+        "objectType": 2,
+        "entityId": null,
+        "encounterGroupId": null,
+        "monsterIds": null,
+        "layer": "entity_default",
+        "condition": null,
+        "inline": false
+      },
+      {
+        "file": "entity.json",
+        "name": "sc_e_second",
+        "cell": [2, 2],
+        "rect": null,
+        "scriptId": 2,
+        "objectType": 2,
+        "entityId": null,
+        "encounterGroupId": null,
+        "monsterIds": null,
+        "layer": "entity_default",
+        "condition": [
+          {
+            "flag": "ScenarioFlag1",
+            "index": 20,
+            "value": 1
+          }
+        ],
+        "inline": false
+      },
+      {
+        "file": "entity.json",
+        "name": "sc_e_battle",
+        "cell": [3, 3],
+        "rect": null,
+        "scriptId": 3,
+        "objectType": 2,
+        "entityId": null,
+        "encounterGroupId": null,
+        "monsterIds": null,
+        "layer": "entity_default",
+        "condition": [],
+        "inline": false
+      },
+      {
+        "file": "entity.json",
+        "name": "sc_e_change",
+        "cell": [4, 4],
+        "rect": null,
+        "scriptId": 4,
+        "objectType": 2,
+        "entityId": null,
+        "encounterGroupId": null,
+        "monsterIds": null,
+        "layer": "entity_default",
+        "condition": [],
+        "inline": false
+      },
+      {
+        "file": "entity.json",
+        "name": "sc_e_dup",
+        "cell": [5, 5],
+        "rect": null,
+        "scriptId": 5,
+        "objectType": 2,
+        "entityId": null,
+        "encounterGroupId": null,
+        "monsterIds": null,
+        "layer": "entity_default",
+        "condition": [],
+        "inline": false
+      },
+      {
+        "file": "entity.json",
+        "name": "sc_e_layer",
+        "cell": [6, 6],
+        "rect": null,
+        "scriptId": 6,
+        "objectType": 6,
+        "entityId": 66,
+        "encounterGroupId": null,
+        "monsterIds": null,
+        "layer": "ev_spec",
+        "condition": [],
+        "inline": false
+      }
+    ],
+    "npcs": [
+      {
+        "cell": [7, 7],
+        "name": "sc_e_dup npc",
+        "objectType": 2,
+        "file": "npc.json",
+        "entityId": null,
+        "messageKey": null,
+        "scriptId": 5,
+        "shopId": null
+      },
+      {
+        "cell": [6, 6],
+        "name": "sc_e_layer npc",
+        "objectType": 6,
+        "file": "npc.json",
+        "entityId": 66,
+        "messageKey": null,
+        "scriptId": 6,
+        "shopId": null
+      }
+    ],
+    "exits": [
+      {
+        "cell": [4, 4],
+        "name": "换图出口",
+        "toMap": 90011,
+        "toPoint": 1,
+        "kind": "event",
+        "layer": "entity_default",
+        "condition": null
+      }
+    ],
+    "chests": [],
+    "jumps": [],
+    "hiddenItems": [],
+    "savePoints": [],
+    "restorePoints": [],
+    "moveAreas": [],
+    "collision": [],
+    "damage": [],
+    "hiddenPassages": [],
+    "toLayers": [],
+    "unresolved": [],
+    "worldExits": []
+  },
+  {
+    "id": 90011,
+    "name": "Map_90010_1",
+    "packageName": "Map_90010",
+    "events": [
+      {
+        "file": "entity.json",
+        "name": "sc_e_dup",
+        "cell": [5, 5],
+        "rect": null,
+        "scriptId": 5,
+        "objectType": 2,
+        "entityId": null,
+        "encounterGroupId": null,
+        "monsterIds": null,
+        "layer": "entity_default",
+        "condition": [],
+        "inline": false
+      }
+    ],
+    "npcs": [],
+    "exits": [],
+    "chests": [],
+    "jumps": [],
+    "hiddenItems": [],
+    "savePoints": [],
+    "restorePoints": [],
+    "moveAreas": [],
+    "collision": [],
+    "damage": [],
+    "hiddenPassages": [],
+    "toLayers": [],
+    "unresolved": [],
+    "worldExits": []
+  },
+  {
+    "id": 90020,
+    "name": "Map_90020",
+    "packageName": "Map_90020",
+    "events": [
+      {
+        "file": "entity.json",
+        "name": "sc_e_dup",
+        "cell": [5, 5],
+        "rect": null,
+        "scriptId": 5,
+        "objectType": 2,
+        "entityId": null,
+        "encounterGroupId": null,
+        "monsterIds": null,
+        "layer": "entity_default",
+        "condition": [],
+        "inline": false
+      }
+    ],
+    "npcs": [],
+    "exits": [],
+    "chests": [],
+    "jumps": [],
+    "hiddenItems": [],
+    "savePoints": [],
+    "restorePoints": [],
+    "moveAreas": [],
+    "collision": [],
+    "damage": [],
+    "hiddenPassages": [],
+    "toLayers": [],
+    "unresolved": [],
+    "worldExits": []
+  }
+]

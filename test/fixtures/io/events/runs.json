@@ -1,0 +1,191 @@
+{
+  "description": "Hand-written bridge records for the events tests: no game text or real map ids.",
+  "records": [
+    {
+      "seq": 1,
+      "t": "2026-01-01T12:00:00Z",
+      "type": "hello",
+      "product": "测试作品",
+      "gameVersion": "1.0.0",
+      "plugin": "1.2.3"
+    },
+    {
+      "seq": 2,
+      "t": "2026-01-01T12:00:01Z",
+      "type": "sample",
+      "map": 11,
+      "area": "测试村",
+      "party": ["角色甲", "角色乙", "角色丙", "角色丁"],
+      "levels": [7, 7, 7, 7],
+      "hp": 50,
+      "chests": 0,
+      "gil": 100,
+      "wins": 5,
+      "escapes": 0
+    },
+    {
+      "seq": 3,
+      "t": "2026-01-01T12:00:02Z",
+      "type": "dialog.play",
+      "ids": ["E9001_00_001_a_01"],
+      "speaker": "角色甲",
+      "lines": ["台词一"]
+    },
+    {
+      "seq": 4,
+      "t": "2026-01-01T12:00:05Z",
+      "type": "dialog.play",
+      "ids": ["E9001_00_001_a_01"],
+      "speaker": "角色乙",
+      "lines": ["台词二"]
+    },
+    {
+      "seq": 5,
+      "t": "2026-01-01T12:00:08Z",
+      "type": "dialog.play",
+      "ids": ["T9001_a_01"],
+      "lines": ["宝箱中发现了【测试道具】。"]
+    },
+    {
+      "seq": 6,
+      "t": "2026-01-01T12:00:09Z",
+      "type": "sample",
+      "map": 12,
+      "area": "测试洞窟",
+      "party": ["角色甲", "角色乙", "角色丙"],
+      "levels": [7, 7, 7],
+      "hp": 50,
+      "chests": 1,
+      "gil": 100,
+      "wins": 5,
+      "escapes": 0
+    },
+    {
+      "seq": 7,
+      "t": "2026-01-01T12:00:10Z",
+      "type": "sample",
+      "map": 12,
+      "area": "测试洞窟",
+      "party": ["角色甲", "角色乙", "角色丙"],
+      "levels": [7, 7, 7],
+      "hp": 50,
+      "chests": 1,
+      "gil": 100,
+      "wins": 5,
+      "escapes": 0,
+      "battle": {
+        "active": true,
+        "boss": true,
+        "enemies": [{ "name": "测试首领", "book": 7 }]
+      }
+    },
+    {
+      "seq": 8,
+      "t": "2026-01-01T12:00:11Z",
+      "type": "sample",
+      "map": 12,
+      "area": "测试洞窟",
+      "party": ["角色甲", "角色乙", "角色丙"],
+      "levels": [8, 8, 7],
+      "hp": 50,
+      "chests": 1,
+      "gil": 100,
+      "wins": 5,
+      "escapes": 0,
+      "battle": {
+        "active": true,
+        "boss": true,
+        "enemies": [{ "name": "测试首领", "book": 7 }]
+      }
+    },
+    {
+      "seq": 9,
+      "t": "2026-01-01T12:00:12Z",
+      "type": "sample",
+      "map": 12,
+      "area": "测试洞窟",
+      "party": ["角色甲", "角色乙", "角色丙"],
+      "levels": [8, 8, 7],
+      "hp": 50,
+      "chests": 1,
+      "gil": 100,
+      "wins": 6,
+      "escapes": 0
+    },
+    {
+      "seq": 10,
+      "t": "2026-01-01T12:00:13Z",
+      "type": "sample",
+      "map": 12,
+      "area": "测试洞窟",
+      "party": ["角色甲", "角色乙", "角色丙"],
+      "levels": [8, 8, 7],
+      "hp": 50,
+      "chests": 1,
+      "gil": 100,
+      "wins": 6,
+      "escapes": 0,
+      "battle": {
+        "active": true,
+        "boss": true,
+        "enemies": [{ "name": "测试首领", "book": 7 }]
+      }
+    },
+    {
+      "seq": 11,
+      "t": "2026-01-01T12:00:14Z",
+      "type": "sample",
+      "map": 12,
+      "area": "测试洞窟",
+      "party": ["角色甲", "角色乙", "角色丙"],
+      "levels": [8, 8, 7],
+      "hp": 0,
+      "chests": 1,
+      "gil": 100,
+      "wins": 6,
+      "escapes": 0
+    },
+    {
+      "seq": 12,
+      "t": "2026-01-01T12:00:15Z",
+      "type": "save.write",
+      "slot": 20,
+      "result": "Success"
+    },
+    {
+      "seq": 13,
+      "t": "2026-01-01T12:00:16Z",
+      "type": "steam.setProgress",
+      "api": "picture_book",
+      "value": 9
+    },
+    {
+      "seq": 14,
+      "t": "2026-01-01T12:00:17Z",
+      "type": "bestiary.register",
+      "monster": 3
+    },
+    {
+      "seq": 15,
+      "t": "2026-01-01T12:00:18Z",
+      "type": "sample",
+      "map": 20,
+      "area": "测试平原",
+      "party": ["角色甲", "角色乙", "角色丙", "角色丁"],
+      "levels": [8, 8, 7, 7],
+      "hp": 50,
+      "chests": 1,
+      "gil": 100,
+      "wins": 6,
+      "escapes": 0
+    },
+    {
+      "seq": 16,
+      "t": "2026-01-01T12:00:19Z",
+      "type": "dialog.play",
+      "ids": ["E9002_00_001_a_01"],
+      "speaker": "角色丙",
+      "lines": ["新台词"]
+    }
+  ]
+}

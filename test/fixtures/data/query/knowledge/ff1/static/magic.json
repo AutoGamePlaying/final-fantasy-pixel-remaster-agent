@@ -1,0 +1,13 @@
+{
+  "game": "ff1",
+  "table": "magic",
+  "rows": [
+    {
+      "id": 900,
+      "name": null,
+      "school": "White",
+      "mp": 3,
+      "cures": ["毒"]
+    }
+  ]
+}

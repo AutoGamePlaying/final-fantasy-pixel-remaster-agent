@@ -1,0 +1,58 @@
+{
+  "id": 5,
+  "name": "Map_TestCorridor",
+  "title": {
+    "ja": "テストの回廊",
+    "en": "Test Corridor",
+    "zhc": "测试走廊"
+  },
+  "packageName": "Map_TestCorridor",
+  "assetName": "map_test_corridor",
+  "titleKey": "TEST_CORRIDOR",
+  "areaId": 50,
+  "saveAvailable": true,
+  "width": 7,
+  "height": 3,
+  "chests": [],
+  "exits": [
+    {
+      "cell": [5, 1],
+      "name": "去测试镇",
+      "toMap": 3,
+      "toPoint": 7,
+      "kind": "goto"
+    }
+  ],
+  "events": [],
+  "jumps": [],
+  "npcs": [],
+  "hiddenItems": [],
+  "hiddenItemSkipped": 0,
+  "savePoints": [],
+  "restorePoints": [],
+  "moveAreas": [],
+  "collision": [
+    {
+      "name": "GroundCollision",
+      "width": 7,
+      "height": 3,
+      "rows": ["1111111", "1000001", "1111111"]
+    }
+  ],
+  "damage": [],
+  "hiddenPassages": [],
+  "toLayers": [],
+  "unresolved": [],
+  "worldExits": [],
+  "points": [
+    {
+      "cell": [1, 1],
+      "id": null,
+      "point": 50,
+      "name": "走廊入口"
+    }
+  ],
+  "requiredStepsMin": 100,
+  "requiredStepsMax": 150,
+  "subtractSteps": 5
+}

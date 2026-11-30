@@ -1,0 +1,383 @@
+{
+  "version": 2,
+  "chapter": 1,
+  "goal": "完成测试村并击败测试首领",
+  "endEvent": {
+    "kind": "event",
+    "mapId": 9001,
+    "file": "ev_test.json",
+    "entityId": 7
+  },
+  "segments": [
+    {
+      "version": 2,
+      "index": 0,
+      "section": "测试村",
+      "goal": "收集测试道具并做好准备",
+      "prep": {
+        "jobs": [
+          {
+            "member": "角色甲",
+            "job": "测试职业",
+            "abilities": ["测试能力"]
+          }
+        ],
+        "equip": "optimize",
+        "buy": [
+          {
+            "item": "测试药水",
+            "count": 2,
+            "shop": {
+              "kind": "shop",
+              "shopId": 91
+            },
+            "clerk": {
+              "kind": "npc",
+              "mapId": 9001,
+              "file": "ev_test.json",
+              "entityId": 20
+            }
+          }
+        ],
+        "rows": [
+          {
+            "member": "角色甲",
+            "row": "front"
+          }
+        ]
+      },
+      "stations": [
+        {
+          "index": 0,
+          "target": {
+            "kind": "map",
+            "mapId": 9001,
+            "name": "测试村"
+          },
+          "do": "move",
+          "why": "进入测试村"
+        },
+        {
+          "index": 1,
+          "target": {
+            "kind": "exit",
+            "mapId": 9001,
+            "cell": [10, 20],
+            "toMap": 9004,
+            "toPoint": 2
+          },
+          "do": "move"
+        },
+        {
+          "index": 2,
+          "target": {
+            "kind": "event",
+            "mapId": 9001,
+            "file": "ev_test.json",
+            "entityId": 7,
+            "name": "测试事件"
+          },
+          "do": "story"
+        },
+        {
+          "index": 3,
+          "target": {
+            "kind": "chest",
+            "mapId": 9002,
+            "flagId": 12
+          },
+          "do": "open"
+        },
+        {
+          "index": 4,
+          "target": {
+            "kind": "hiddenItem",
+            "mapId": 9002,
+            "flagId": 8
+          },
+          "do": "open"
+        },
+        {
+          "index": 5,
+          "target": {
+            "kind": "hiddenItem",
+            "mapId": 9002,
+            "cell": [4, 6],
+            "contentId": 9463
+          },
+          "do": "open"
+        },
+        {
+          "index": 6,
+          "target": {
+            "kind": "npc",
+            "mapId": 9001,
+            "file": "ev_test.json",
+            "entityId": 20
+          },
+          "do": "talk"
+        },
+        {
+          "index": 7,
+          "target": {
+            "kind": "npc",
+            "mapId": 9001,
+            "file": "ev_test.json",
+            "entityId": 20
+          },
+          "do": "choose",
+          "choose": 0
+        },
+        {
+          "index": 8,
+          "target": {
+            "kind": "shop",
+            "shopId": 91,
+            "name": "测试商店"
+          },
+          "do": "buy",
+          "items": [
+            {
+              "item": "测试药水",
+              "count": 3
+            }
+          ]
+        },
+        {
+          "index": 9,
+          "target": {
+            "kind": "restorePoint",
+            "mapId": 9002,
+            "cell": [3, 4]
+          },
+          "do": "heal",
+          "optional": true
+        },
+        {
+          "index": 10,
+          "target": {
+            "kind": "savePoint",
+            "mapId": 9002,
+            "cell": [8, 9]
+          },
+          "do": "save",
+          "optional": true,
+          "book": {
+            "section": "测试村",
+            "index": 0
+          }
+        },
+        {
+          "index": 11,
+          "target": {
+            "kind": "map",
+            "mapId": 9001
+          },
+          "do": "save"
+        },
+        {
+          "index": 12,
+          "target": {
+            "kind": "map",
+            "mapId": 9003,
+            "name": "测试原野"
+          },
+          "do": "grind",
+          "until": {
+            "bestiary": [901],
+            "blueMagic": [8801],
+            "battles": 2,
+            "minutes": 5
+          }
+        },
+        {
+          "index": 13,
+          "target": {
+            "kind": "boss",
+            "groupId": 7001,
+            "name": "测试首领"
+          },
+          "do": "boss"
+        },
+        {
+          "index": 14,
+          "target": {
+            "kind": "event",
+            "mapId": 9002,
+            "file": "entity_default.json",
+            "entityId": 63
+          },
+          "do": "heal"
+        }
+      ],
+      "battle": [
+        {
+          "maps": [9001, 9003],
+          "tables": [
+            {
+              "version": 2,
+              "summary": "测试普攻",
+              "roles": {
+                "角色甲": "输出"
+              },
+              "reactions": [],
+              "phases": [],
+              "rules": [
+                {
+                  "who": "all",
+                  "do": "攻击"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "bosses": [
+        {
+          "target": {
+            "kind": "boss",
+            "groupId": 7001,
+            "name": "测试首领"
+          },
+          "healFirst": true,
+          "saveFirst": {
+            "kind": "savePoint",
+            "mapId": 9002,
+            "cell": [8, 9]
+          },
+          "tables": [
+            {
+              "version": 2,
+              "summary": "测试首领战",
+              "roles": {},
+              "rules": [
+                {
+                  "who": "all",
+                  "do": "攻击"
+                }
+              ]
+            }
+          ],
+          "notes": "测试首领说明"
+        }
+      ],
+      "turnBack": [
+        {
+          "when": "party.lowest_hp_pct < 30",
+          "then": "heal-and-continue"
+        }
+      ],
+      "notes": "第一段测试备注"
+    },
+    {
+      "version": 2,
+      "index": 1,
+      "section": "测试后日谈",
+      "goal": "领取测试奖励",
+      "prep": {
+        "jobs": [],
+        "equip": "keep",
+        "buy": [],
+        "rows": []
+      },
+      "stations": [
+        {
+          "index": 0,
+          "target": {
+            "kind": "event",
+            "mapId": 9001,
+            "file": "ev_reward.json",
+            "entityId": 2
+          },
+          "do": "open"
+        }
+      ],
+      "battle": [],
+      "bosses": [],
+      "turnBack": [],
+      "dropped": [
+        {
+          "target": {
+            "kind": "map",
+            "mapId": 9003
+          },
+          "do": "move",
+          "why": "测试改道，不再经过测试原野"
+        }
+      ]
+    }
+  ],
+  "growth": [
+    {
+      "before": 1,
+      "level": 5,
+      "where": {
+        "kind": "map",
+        "mapId": 9003
+      },
+      "why": "测试首领前练级",
+      "maxMinutes": 10
+    }
+  ],
+  "fallback": {
+    "retries": 2,
+    "bossLost": {
+      "levels": 2,
+      "where": {
+        "kind": "map",
+        "mapId": 9003
+      },
+      "tries": 2
+    },
+    "skipOptional": true,
+    "healBelowPct": 30
+  },
+  "skipped": [
+    {
+      "kind": "bestiary",
+      "monsterId": 902,
+      "name": "测试小怪",
+      "why": "测试错过条件"
+    },
+    {
+      "kind": "blueMagic",
+      "contentId": 8802,
+      "why": "测试职业暂不学习"
+    },
+    {
+      "kind": "hidden",
+      "target": {
+        "kind": "hiddenItem",
+        "mapId": 9002,
+        "flagId": 9
+      },
+      "why": "测试隐藏道具跳过"
+    },
+    {
+      "kind": "chest",
+      "target": {
+        "kind": "chest",
+        "mapId": 9002,
+        "flagId": 13
+      },
+      "why": "测试宝箱跳过"
+    },
+    {
+      "kind": "shop",
+      "target": {
+        "kind": "shop",
+        "shopId": 92
+      },
+      "why": "测试商店跳过"
+    },
+    {
+      "kind": "boss",
+      "target": {
+        "kind": "boss",
+        "groupId": 7002
+      },
+      "why": "测试可选首领跳过"
+    }
+  ],
+  "notes": "整章测试备注"
+}

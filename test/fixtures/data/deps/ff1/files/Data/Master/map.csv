@@ -1,0 +1,3 @@
+id,map_name,asset_name,map_title,area_id,save_availability,monster_set_id,encount_area_grid_id
+7,Map_70001,map_70001,MAP_TEST,3,1,0,0
+1,Map_10090,map_10090,WORLD_TEST,0,1,0,4

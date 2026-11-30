@@ -1,0 +1,81 @@
+{
+  "characters": [
+    {
+      "id": 1,
+      "names": { "ja": "テスト勇者", "en": "Test Hero", "zhc": "测试勇者" },
+      "initialJobId": 1,
+      "initialJobNames": { "ja": "自由人", "en": "Freelancer", "zhc": "自由人" },
+      "initialLevel": 1,
+      "initialExperience": 0,
+      "initialHp": 20,
+      "initialMp": 3,
+      "initialStats": {
+        "strength": 0,
+        "vitality": 0,
+        "agility": 0,
+        "intelligence": 0,
+        "spirit": 0,
+        "magic": 0,
+        "luck": 0
+      },
+      "growthCurveGroupId": 1,
+      "experienceTableGroupId": 1,
+      "baseHp": 0,
+      "baseMp": 0,
+      "baseStats": {
+        "strength": 0,
+        "vitality": 0,
+        "agility": 0,
+        "intelligence": 0,
+        "spirit": 0,
+        "magic": 0,
+        "luck": 0
+      },
+      "jobStats": {
+        "strength": 0,
+        "vitality": 0,
+        "agility": 0,
+        "intelligence": 0,
+        "spirit": 0,
+        "magic": 0,
+        "luck": 0
+      }
+    }
+  ],
+  "growth": [
+    {
+      "groupId": 1,
+      "level": 1,
+      "hp": 20,
+      "mp": 3,
+      "stats": {
+        "strength": 0,
+        "vitality": 0,
+        "agility": 0,
+        "intelligence": 0,
+        "spirit": 0,
+        "magic": 0,
+        "luck": 0
+      }
+    },
+    {
+      "groupId": 1,
+      "level": 2,
+      "hp": 25,
+      "mp": 5,
+      "stats": {
+        "strength": 0,
+        "vitality": 0,
+        "agility": 0,
+        "intelligence": 0,
+        "spirit": 0,
+        "magic": 0,
+        "luck": 0
+      }
+    }
+  ],
+  "experience": [
+    { "groupId": 1, "level": 1, "totalExperience": 0 },
+    { "groupId": 1, "level": 2, "totalExperience": 10 }
+  ]
+}

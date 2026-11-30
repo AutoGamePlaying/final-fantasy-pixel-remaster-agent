@@ -1,0 +1,40 @@
+{
+  "version": 2,
+  "summary": "测试首领与测试随从",
+  "roles": { "角色甲": "治疗", "角色乙": "黑魔" },
+  "reactions": [
+    {
+      "who": "all",
+      "on": "ally.count(not alive) > 0 and item(不死鸟之尾) > 0",
+      "do": "道具:不死鸟之尾",
+      "to": "ally.first(not alive)"
+    },
+    {
+      "who": "角色甲",
+      "on": "enemy(测试首领).used(any_magic)",
+      "do": "白魔法:测试护盾术",
+      "to": "ally.first(alive and not has(测试护盾))"
+    }
+  ],
+  "phases": [
+    {
+      "name": "两只都在",
+      "when": "enemy(测试随从).alive and enemy(测试首领).alive",
+      "rules": [
+        {
+          "who": "角色甲",
+          "if": "ally.any(hp_pct < 60)",
+          "do": "白魔法:测试治疗术",
+          "to": "ally.lowest(hp_pct)"
+        },
+        { "who": "角色乙", "do": "黑魔法:测试冰结术", "to": "enemy(测试首领)" },
+        { "who": "all", "do": "攻击", "to": "enemy(测试首领)" }
+      ]
+    },
+    {
+      "name": "收尾",
+      "when": "enemy.alive > 0",
+      "rules": [{ "who": "角色丙", "do": "攻击", "to": "enemy.lowest(hp)" }]
+    }
+  ]
+}

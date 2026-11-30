@@ -1,0 +1,56 @@
+{
+  "Name": "sc_e_var_cond",
+  "Segments": [
+    {
+      "Label": "Main",
+      "EntryPoint": 0,
+      "Count": 4
+    }
+  ],
+  "Mnemonics": [
+    {
+      "label": "Main",
+      "mnemonic": "Branch",
+      "type": 1,
+      "comment": "",
+      "operands": {
+        "iValues": [0, 7, 2],
+        "rValues": [],
+        "sValues": ["Variable1", "＝", "imm"]
+      }
+    },
+    {
+      "label": "",
+      "mnemonic": "Exit",
+      "type": 1,
+      "comment": "",
+      "operands": {
+        "iValues": [],
+        "rValues": [],
+        "sValues": []
+      }
+    },
+    {
+      "label": "",
+      "mnemonic": "SetFlag",
+      "type": 1,
+      "comment": "",
+      "operands": {
+        "iValues": [61],
+        "rValues": [],
+        "sValues": ["ScenarioFlag1"]
+      }
+    },
+    {
+      "label": "",
+      "mnemonic": "Exit",
+      "type": 1,
+      "comment": "",
+      "operands": {
+        "iValues": [],
+        "rValues": [],
+        "sValues": []
+      }
+    }
+  ]
+}

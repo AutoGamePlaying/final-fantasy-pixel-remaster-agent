@@ -1,0 +1,76 @@
+{
+  "Name": "sc_spec_special_branches",
+  "Segments": [{ "Label": "Main", "EntryPoint": 0, "Count": 10 }],
+  "Mnemonics": [
+    {
+      "label": "Main",
+      "mnemonic": "Nop",
+      "type": 1,
+      "comment": "",
+      "operands": { "iValues": [], "rValues": [], "sValues": [] }
+    },
+    {
+      "label": "",
+      "mnemonic": "BranchByPlayerDirection",
+      "type": 1,
+      "comment": "",
+      "operands": { "iValues": [2, 3, 0, 3], "rValues": [], "sValues": [] }
+    },
+    {
+      "label": "",
+      "mnemonic": "SetFlag",
+      "type": 1,
+      "comment": "",
+      "operands": { "iValues": [1], "rValues": [], "sValues": ["ScenarioFlag1"] }
+    },
+    {
+      "label": "",
+      "mnemonic": "BranchByEntityActive",
+      "type": 1,
+      "comment": "",
+      "operands": { "iValues": [4, 1, 5], "rValues": [], "sValues": [] }
+    },
+    {
+      "label": "",
+      "mnemonic": "SetFlag",
+      "type": 1,
+      "comment": "",
+      "operands": { "iValues": [2], "rValues": [], "sValues": ["ScenarioFlag1"] }
+    },
+    {
+      "label": "",
+      "mnemonic": "BranchByLeader",
+      "type": 1,
+      "comment": "",
+      "operands": { "iValues": [2, 7], "rValues": [], "sValues": [] }
+    },
+    {
+      "label": "",
+      "mnemonic": "SetFlag",
+      "type": 1,
+      "comment": "",
+      "operands": { "iValues": [3], "rValues": [], "sValues": ["ScenarioFlag1"] }
+    },
+    {
+      "label": "",
+      "mnemonic": "BranchByOriginalAudioType",
+      "type": 1,
+      "comment": "",
+      "operands": { "iValues": [9], "rValues": [], "sValues": [] }
+    },
+    {
+      "label": "",
+      "mnemonic": "SetFlag",
+      "type": 1,
+      "comment": "",
+      "operands": { "iValues": [4], "rValues": [], "sValues": ["ScenarioFlag1"] }
+    },
+    {
+      "label": "",
+      "mnemonic": "Exit",
+      "type": 1,
+      "comment": "",
+      "operands": { "iValues": [], "rValues": [], "sValues": [] }
+    }
+  ]
+}

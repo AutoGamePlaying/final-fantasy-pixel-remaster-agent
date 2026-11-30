@@ -1,0 +1,4 @@
+id,mes_id_name,type_id,type_value
+101,ITEM_TEST_SWORD,2,12
+102,ITEM_TEST_POTION,1,1
+103,ITEM_TEST_GIL,5,30

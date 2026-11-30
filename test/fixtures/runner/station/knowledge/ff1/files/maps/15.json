@@ -1,0 +1,69 @@
+{
+  "id": 15,
+  "name": "Map_StationInterruption",
+  "title": {
+    "ja": "テスト中断",
+    "en": "Test Interruption",
+    "zhc": "测试中断地图"
+  },
+  "packageName": "Map_StationInterruption",
+  "assetName": "map_station_interruption",
+  "titleKey": "TEST_STATION_INTERRUPTION",
+  "areaId": 15,
+  "saveAvailable": false,
+  "width": 5,
+  "height": 4,
+  "chests": [],
+  "exits": [],
+  "events": [],
+  "jumps": [],
+  "npcs": [
+    {
+      "cell": [1, 2],
+      "name": "测试换图战斗NPC",
+      "objectType": 6,
+      "file": "entity_default.json",
+      "entityId": 150,
+      "messageKey": null,
+      "scriptId": 1500,
+      "shopId": null
+    },
+    {
+      "cell": [3, 1],
+      "name": "测试调查战斗NPC",
+      "objectType": 6,
+      "file": "entity_default.json",
+      "entityId": 151,
+      "messageKey": null,
+      "scriptId": null,
+      "shopId": null
+    }
+  ],
+  "hiddenItems": [],
+  "hiddenItemSkipped": 0,
+  "savePoints": [],
+  "restorePoints": [],
+  "moveAreas": [],
+  "collision": [
+    {
+      "name": "GroundCollision",
+      "width": 5,
+      "height": 4,
+      "rows": ["11111", "10001", "10001", "11111"]
+    }
+  ],
+  "damage": [],
+  "hiddenPassages": [],
+  "toLayers": [],
+  "unresolved": [],
+  "worldExits": [],
+  "points": [
+    {
+      "id": 1,
+      "cell": [1, 1]
+    }
+  ],
+  "requiredStepsMin": 100,
+  "requiredStepsMax": 150,
+  "subtractSteps": 5
+}

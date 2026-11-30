@@ -1,0 +1,34 @@
+{
+  "Name": "sc_e_calc",
+  "Segments": [
+    {
+      "Label": "Main",
+      "EntryPoint": 0,
+      "Count": 2
+    }
+  ],
+  "Mnemonics": [
+    {
+      "label": "Main",
+      "mnemonic": "Calc",
+      "type": 1,
+      "comment": "",
+      "operands": {
+        "iValues": [0, 7],
+        "rValues": [],
+        "sValues": ["Variable1", "←", "imm"]
+      }
+    },
+    {
+      "label": "",
+      "mnemonic": "Exit",
+      "type": 1,
+      "comment": "",
+      "operands": {
+        "iValues": [],
+        "rValues": [],
+        "sValues": []
+      }
+    }
+  ]
+}

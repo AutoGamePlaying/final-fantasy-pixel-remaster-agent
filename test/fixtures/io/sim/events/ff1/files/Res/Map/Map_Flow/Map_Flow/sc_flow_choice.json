@@ -1,0 +1,111 @@
+{
+  "Name": "sc_flow_choice",
+  "Segments": [
+    {
+      "Label": "Main",
+      "EntryPoint": 0,
+      "Count": 9
+    }
+  ],
+  "Mnemonics": [
+    {
+      "label": "Main",
+      "mnemonic": "SetFlag",
+      "type": 1,
+      "comment": "",
+      "operands": {
+        "iValues": [82],
+        "rValues": [],
+        "sValues": ["ScenarioFlag1"]
+      }
+    },
+    {
+      "label": "",
+      "mnemonic": "Msg",
+      "type": 1,
+      "comment": "",
+      "operands": {
+        "iValues": [0],
+        "rValues": [],
+        "sValues": ["TEST_CHOICE_QUESTION"]
+      }
+    },
+    {
+      "label": "",
+      "mnemonic": "Select",
+      "type": 1,
+      "comment": "",
+      "operands": {
+        "iValues": [2, 0],
+        "rValues": [],
+        "sValues": []
+      }
+    },
+    {
+      "label": "",
+      "mnemonic": "Branch",
+      "type": 1,
+      "comment": "",
+      "operands": {
+        "iValues": [0, 0, 6],
+        "rValues": [],
+        "sValues": ["MessageSelection", "＝", "imm"]
+      }
+    },
+    {
+      "label": "",
+      "mnemonic": "SetFlag",
+      "type": 1,
+      "comment": "",
+      "operands": {
+        "iValues": [83],
+        "rValues": [],
+        "sValues": ["ScenarioFlag1"]
+      }
+    },
+    {
+      "label": "",
+      "mnemonic": "Jump",
+      "type": 1,
+      "comment": "",
+      "operands": {
+        "iValues": [7],
+        "rValues": [],
+        "sValues": []
+      }
+    },
+    {
+      "label": "",
+      "mnemonic": "SetFlag",
+      "type": 1,
+      "comment": "",
+      "operands": {
+        "iValues": [84],
+        "rValues": [],
+        "sValues": ["ScenarioFlag1"]
+      }
+    },
+    {
+      "label": "",
+      "mnemonic": "SetFlag",
+      "type": 1,
+      "comment": "",
+      "operands": {
+        "iValues": [85],
+        "rValues": [],
+        "sValues": ["ScenarioFlag1"]
+      }
+    },
+    {
+      "label": "",
+      "mnemonic": "Exit",
+      "type": 1,
+      "comment": "",
+      "operands": {
+        "iValues": [],
+        "rValues": [],
+        "sValues": []
+      }
+    }
+  ]
+}

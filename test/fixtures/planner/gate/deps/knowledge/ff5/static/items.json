@@ -1,0 +1,66 @@
+{
+  "game": "ff5",
+  "table": "items",
+  "rows": [
+    {
+      "id": 71,
+      "name": "测试药水",
+      "kind": "Item",
+      "price": 30,
+      "cures": [],
+      "restores": {
+        "hp": 100
+      }
+    },
+    {
+      "id": 72,
+      "name": "测试解毒药",
+      "kind": "Item",
+      "price": 20,
+      "cures": ["毒"],
+      "restores": null
+    },
+    {
+      "id": 73,
+      "name": "测试以太",
+      "kind": "Item",
+      "price": 500,
+      "cures": [],
+      "restores": {
+        "mp": 50
+      }
+    },
+    {
+      "id": 74,
+      "name": "测试凤凰尾",
+      "kind": "Item",
+      "price": 1000,
+      "cures": ["战斗不能"],
+      "restores": null
+    },
+    {
+      "id": 75,
+      "name": "测试手裏剑",
+      "kind": "Weapon",
+      "price": 200,
+      "cures": [],
+      "restores": null
+    },
+    {
+      "id": 76,
+      "name": "测试隐藏甲",
+      "kind": "Armor",
+      "price": 800,
+      "cures": [],
+      "restores": null
+    },
+    {
+      "id": 77,
+      "name": "测试隐藏乙",
+      "kind": "Armor",
+      "price": 900,
+      "cures": [],
+      "restores": null
+    }
+  ]
+}

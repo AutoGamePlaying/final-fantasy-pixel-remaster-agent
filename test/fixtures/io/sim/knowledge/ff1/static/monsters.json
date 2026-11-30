@@ -1,0 +1,48 @@
+{
+  "game": "ff1",
+  "table": "monsters",
+  "rows": [
+    {
+      "id": 50,
+      "name": "测试怪",
+      "bookId": 500,
+      "level": 3,
+      "hp": 20,
+      "mp": 0,
+      "weak": ["火"],
+      "absorb": [],
+      "nullify": [],
+      "statusImmune": [],
+      "drops": [{ "itemId": 10, "name": "测试药水", "rate": 30 }],
+      "steal": [],
+      "boss": false,
+      "scriptId": "1",
+      "moves": null
+    },
+    {
+      "id": 51,
+      "name": "测试怪影",
+      "bookId": 501,
+      "level": 4,
+      "hp": 30,
+      "mp": 5,
+      "weak": [],
+      "absorb": ["冰"],
+      "nullify": [],
+      "statusImmune": ["中毒"],
+      "drops": [],
+      "steal": [{ "itemId": 20, "name": "测试剑", "rate": null }],
+      "boss": true,
+      "scriptId": "2",
+      "moves": [
+        {
+          "abilityId": 9,
+          "name": "测试吐息",
+          "blueMagic": true,
+          "conditions": ["中毒"],
+          "rate": 100
+        }
+      ]
+    }
+  ]
+}

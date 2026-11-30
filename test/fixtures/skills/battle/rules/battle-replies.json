@@ -1,0 +1,129 @@
+{
+  "menu": {
+    "battle": true,
+    "menuState": "CommandSelecting",
+    "commandState": "None",
+    "actor": "角色甲",
+    "commands": [],
+    "cursor": 0,
+    "target": null,
+    "itemState": null,
+    "items": [],
+    "itemCursor": null,
+    "abilities": [],
+    "abilityCursor": null,
+    "abilityState": null,
+    "ability": null,
+    "shown": [],
+    "players": [
+      {
+        "name": "角色甲",
+        "id": 1,
+        "hp": 40,
+        "maxHp": 100,
+        "mp": 10,
+        "status": ["毒"],
+        "boss": false
+      },
+      {
+        "name": "角色乙",
+        "id": 2,
+        "hp": 0,
+        "maxHp": 80,
+        "mp": 0,
+        "status": ["战斗不能"],
+        "boss": false
+      }
+    ],
+    "enemies": [
+      {
+        "name": "测试首领",
+        "id": 9001,
+        "book": 9001,
+        "hp": 200,
+        "maxHp": 200,
+        "mp": 0,
+        "status": [],
+        "boss": true
+      },
+      {
+        "name": "",
+        "id": null,
+        "book": null,
+        "hp": 10,
+        "maxHp": 10,
+        "mp": null,
+        "status": [],
+        "boss": false
+      }
+    ],
+    "notEscape": false,
+    "boss": true
+  },
+  "sample": {
+    "scene": null,
+    "user": null,
+    "field": null,
+    "party": [
+      {
+        "id": 1,
+        "name": "角色甲",
+        "job": 1,
+        "jobName": "白魔法师",
+        "lv": 10,
+        "hp": 40,
+        "maxHp": 100,
+        "mp": 10,
+        "maxMp": 30,
+        "status": ["毒"],
+        "abilities": [
+          { "name": "测试治疗术", "type": 1, "mp": 4 },
+          { "name": "", "type": 1, "mp": 1 }
+        ]
+      }
+    ],
+    "dialog": null,
+    "choice": null,
+    "battle": {
+      "active": true,
+      "atb": "wait",
+      "enemies": [],
+      "players": [],
+      "notEscape": false,
+      "boss": false
+    },
+    "timer": { "active": true, "seconds": 60, "paused": false },
+    "gameover": null
+  },
+  "fallbackMenu": {
+    "players": null,
+    "enemies": null,
+    "boss": false,
+    "notEscape": false
+  },
+  "fallbackSample": {
+    "party": [],
+    "battle": {
+      "active": true,
+      "atb": null,
+      "players": [
+        { "name": "角色丙", "id": 3, "hp": 80, "maxHp": 80, "mp": 5, "status": [], "boss": false }
+      ],
+      "enemies": [
+        {
+          "name": "测试小怪",
+          "id": 9002,
+          "book": 9002,
+          "hp": 50,
+          "maxHp": 100,
+          "mp": 0,
+          "status": [],
+          "boss": true
+        }
+      ],
+      "notEscape": true,
+      "boss": false
+    },
+    "timer": null
+  }
+}

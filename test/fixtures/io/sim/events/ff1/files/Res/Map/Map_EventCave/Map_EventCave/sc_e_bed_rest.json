@@ -1,0 +1,111 @@
+{
+  "Name": "sc_e_bed_rest",
+  "Segments": [
+    {
+      "Label": "Main",
+      "EntryPoint": 0,
+      "Count": 9
+    }
+  ],
+  "Mnemonics": [
+    {
+      "label": "",
+      "mnemonic": "Msg",
+      "type": 1,
+      "comment": "",
+      "operands": {
+        "iValues": [0],
+        "rValues": [],
+        "sValues": ["TEST_BED_PROMPT"]
+      }
+    },
+    {
+      "label": "",
+      "mnemonic": "Select",
+      "type": 1,
+      "comment": "",
+      "operands": {
+        "iValues": [2, 1],
+        "rValues": [],
+        "sValues": []
+      }
+    },
+    {
+      "label": "",
+      "mnemonic": "Branch",
+      "type": 1,
+      "comment": "",
+      "operands": {
+        "iValues": [0, 0, 4],
+        "rValues": [],
+        "sValues": ["MessageSelection", "＝", "imm"]
+      }
+    },
+    {
+      "label": "",
+      "mnemonic": "Exit",
+      "type": 1,
+      "comment": "",
+      "operands": {
+        "iValues": [],
+        "rValues": [],
+        "sValues": []
+      }
+    },
+    {
+      "label": "",
+      "mnemonic": "RemoveGil",
+      "type": 1,
+      "comment": "",
+      "operands": {
+        "iValues": [10],
+        "rValues": [],
+        "sValues": []
+      }
+    },
+    {
+      "label": "",
+      "mnemonic": "RemoveCondition",
+      "type": 1,
+      "comment": "",
+      "operands": {
+        "iValues": [0],
+        "rValues": [],
+        "sValues": []
+      }
+    },
+    {
+      "label": "",
+      "mnemonic": "RecoveryHP",
+      "type": 1,
+      "comment": "",
+      "operands": {
+        "iValues": [0, 1, 1],
+        "rValues": [],
+        "sValues": []
+      }
+    },
+    {
+      "label": "",
+      "mnemonic": "RecoveryMP",
+      "type": 1,
+      "comment": "",
+      "operands": {
+        "iValues": [0, 1, 1, 1],
+        "rValues": [],
+        "sValues": []
+      }
+    },
+    {
+      "label": "",
+      "mnemonic": "Exit",
+      "type": 1,
+      "comment": "",
+      "operands": {
+        "iValues": [],
+        "rValues": [],
+        "sValues": []
+      }
+    }
+  ]
+}

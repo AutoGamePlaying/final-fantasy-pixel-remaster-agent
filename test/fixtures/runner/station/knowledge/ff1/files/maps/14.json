@@ -1,0 +1,65 @@
+{
+  "id": 14,
+  "name": "Map_StationSplit",
+  "title": {
+    "ja": "テスト分断",
+    "en": "Test Split",
+    "zhc": "测试分块"
+  },
+  "packageName": "Map_StationSplit",
+  "assetName": "map_station_split",
+  "titleKey": "TEST_STATION_SPLIT",
+  "areaId": 14,
+  "saveAvailable": false,
+  "width": 5,
+  "height": 3,
+  "chests": [
+    {
+      "cell": [4, 0],
+      "name": "分块宝箱",
+      "contentId": 10,
+      "contentNum": 1,
+      "flagId": 90,
+      "hidden": false
+    }
+  ],
+  "exits": [
+    {
+      "cell": [0, 0],
+      "name": "回营地",
+      "toMap": 10,
+      "toPoint": 1,
+      "kind": "goto"
+    }
+  ],
+  "events": [],
+  "jumps": [],
+  "npcs": [],
+  "hiddenItems": [],
+  "hiddenItemSkipped": 0,
+  "savePoints": [],
+  "restorePoints": [],
+  "moveAreas": [],
+  "collision": [
+    {
+      "name": "GroundCollision",
+      "width": 5,
+      "height": 3,
+      "rows": ["00100", "00100", "00100"]
+    }
+  ],
+  "damage": [],
+  "hiddenPassages": [],
+  "toLayers": [],
+  "unresolved": [],
+  "worldExits": [],
+  "points": [
+    {
+      "id": 1,
+      "cell": [4, 1]
+    }
+  ],
+  "requiredStepsMin": 100,
+  "requiredStepsMax": 150,
+  "subtractSteps": 5
+}

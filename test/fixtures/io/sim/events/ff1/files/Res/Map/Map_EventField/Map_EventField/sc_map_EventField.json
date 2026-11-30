@@ -1,0 +1,56 @@
+{
+  "Name": "sc_map_EventField",
+  "Segments": [
+    {
+      "Label": "Main",
+      "EntryPoint": 0,
+      "Count": 4
+    }
+  ],
+  "Mnemonics": [
+    {
+      "label": "",
+      "mnemonic": "Branch",
+      "type": 1,
+      "comment": "",
+      "operands": {
+        "iValues": [1, 1, 2],
+        "rValues": [],
+        "sValues": ["ScenarioFlag1", "＝", "imm"]
+      }
+    },
+    {
+      "label": "",
+      "mnemonic": "Exit",
+      "type": 1,
+      "comment": "",
+      "operands": {
+        "iValues": [],
+        "rValues": [],
+        "sValues": []
+      }
+    },
+    {
+      "label": "",
+      "mnemonic": "SetEntities",
+      "type": 1,
+      "comment": "",
+      "operands": {
+        "iValues": [],
+        "rValues": [],
+        "sValues": ["ev_door"]
+      }
+    },
+    {
+      "label": "",
+      "mnemonic": "Exit",
+      "type": 1,
+      "comment": "",
+      "operands": {
+        "iValues": [],
+        "rValues": [],
+        "sValues": []
+      }
+    }
+  ]
+}

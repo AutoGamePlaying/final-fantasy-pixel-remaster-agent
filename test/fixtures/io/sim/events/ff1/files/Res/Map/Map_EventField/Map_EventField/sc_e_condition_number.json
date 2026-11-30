@@ -1,0 +1,34 @@
+{
+  "Name": "sc_e_condition_number",
+  "Segments": [
+    {
+      "Label": "Main",
+      "EntryPoint": 0,
+      "Count": 2
+    }
+  ],
+  "Mnemonics": [
+    {
+      "label": "Main",
+      "mnemonic": "AddCondition",
+      "type": 1,
+      "comment": "",
+      "operands": {
+        "iValues": [5, 0],
+        "rValues": [],
+        "sValues": ["", ""]
+      }
+    },
+    {
+      "label": "",
+      "mnemonic": "Exit",
+      "type": 1,
+      "comment": "",
+      "operands": {
+        "iValues": [],
+        "rValues": [],
+        "sValues": []
+      }
+    }
+  ]
+}

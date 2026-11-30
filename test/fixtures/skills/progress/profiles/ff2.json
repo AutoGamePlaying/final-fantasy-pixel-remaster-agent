@@ -1,0 +1,22 @@
+{
+  "key": "ff2",
+  "chestCompletionAchievement": "treasure_box_1",
+  "achievements": [
+    {
+      "api": "hidden_job_1",
+      "name": "测试隐藏职业",
+      "description": "获得了测试隐藏职业。",
+      "hidden": false
+    },
+    {
+      "api": "treasure_box_1",
+      "name": "测试全宝箱",
+      "description": "打开了所有测试宝箱。",
+      "hidden": false
+    }
+  ],
+  "oneTimePlaces": [{ "area": 71, "until": "测试期限前", "past": "scenario_1" }],
+  "bestiaryMissables": [],
+  "areaGoals": [],
+  "elements": {}
+}

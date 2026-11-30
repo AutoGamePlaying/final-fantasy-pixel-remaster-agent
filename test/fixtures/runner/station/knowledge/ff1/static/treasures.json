@@ -1,0 +1,17 @@
+{
+  "game": "ff1",
+  "table": "treasures",
+  "rows": [
+    {
+      "id": null,
+      "areaId": 10,
+      "mapId": 10,
+      "cell": [1, 1],
+      "hidden": false,
+      "contentId": 10,
+      "contentName": "测试药水",
+      "count": 2,
+      "flag": "11"
+    }
+  ]
+}

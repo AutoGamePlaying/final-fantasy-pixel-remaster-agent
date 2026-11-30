@@ -1,0 +1,86 @@
+{
+  "71": {
+    "id": 71,
+    "kind": "item",
+    "typeId": 1,
+    "typeValue": 1,
+    "nameKey": "MSG_ITEM_71",
+    "names": {
+      "ja": "テスト71",
+      "en": "Test 71",
+      "zhc": "测试药水"
+    }
+  },
+  "72": {
+    "id": 72,
+    "kind": "item",
+    "typeId": 1,
+    "typeValue": 1,
+    "nameKey": "MSG_ITEM_72",
+    "names": {
+      "ja": "テスト72",
+      "en": "Test 72",
+      "zhc": "测试解毒药"
+    }
+  },
+  "73": {
+    "id": 73,
+    "kind": "item",
+    "typeId": 1,
+    "typeValue": 1,
+    "nameKey": "MSG_ITEM_73",
+    "names": {
+      "ja": "テスト73",
+      "en": "Test 73",
+      "zhc": "测试以太"
+    }
+  },
+  "74": {
+    "id": 74,
+    "kind": "item",
+    "typeId": 1,
+    "typeValue": 1,
+    "nameKey": "MSG_ITEM_74",
+    "names": {
+      "ja": "テスト74",
+      "en": "Test 74",
+      "zhc": "测试凤凰尾"
+    }
+  },
+  "75": {
+    "id": 75,
+    "kind": "item",
+    "typeId": 1,
+    "typeValue": 1,
+    "nameKey": "MSG_ITEM_75",
+    "names": {
+      "ja": "テスト75",
+      "en": "Test 75",
+      "zhc": "测试手裏剑"
+    }
+  },
+  "76": {
+    "id": 76,
+    "kind": "item",
+    "typeId": 1,
+    "typeValue": 1,
+    "nameKey": "MSG_ITEM_76",
+    "names": {
+      "ja": "テスト76",
+      "en": "Test 76",
+      "zhc": "测试隐藏甲"
+    }
+  },
+  "77": {
+    "id": 77,
+    "kind": "item",
+    "typeId": 1,
+    "typeValue": 1,
+    "nameKey": "MSG_ITEM_77",
+    "names": {
+      "ja": "テスト77",
+      "en": "Test 77",
+      "zhc": "测试隐藏乙"
+    }
+  }
+}

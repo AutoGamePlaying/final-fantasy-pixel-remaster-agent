@@ -1,0 +1,732 @@
+{
+  "id": 10,
+  "name": "Map_EventField",
+  "title": {
+    "ja": "テストイベント",
+    "en": "Test Events",
+    "zhc": "测试事件"
+  },
+  "packageName": "Map_EventField",
+  "assetName": "map_event_field",
+  "titleKey": "TEST_EVENT_FIELD",
+  "areaId": 10,
+  "saveAvailable": true,
+  "width": 6,
+  "height": 6,
+  "chests": [
+    {
+      "cell": [1, 1],
+      "name": "测试宝箱",
+      "contentId": 10,
+      "contentNum": 2,
+      "flagId": 11,
+      "hidden": false,
+      "acceptActionDirection": 2
+    }
+  ],
+  "exits": [],
+  "events": [
+    {
+      "file": "ev_step.json",
+      "name": "踩格事件",
+      "cell": [2, 2],
+      "rect": {
+        "x1": 2,
+        "y1": 2,
+        "x2": 2,
+        "y2": 2
+      },
+      "scriptId": 1001,
+      "objectType": 2,
+      "entityId": 1,
+      "encounterGroupId": null,
+      "monsterIds": null,
+      "layer": null,
+      "condition": null,
+      "inline": false
+    },
+    {
+      "file": "ev_door.json",
+      "name": "事件层门",
+      "cell": [3, 2],
+      "rect": {
+        "x1": 3,
+        "y1": 2,
+        "x2": 3,
+        "y2": 2
+      },
+      "scriptId": 1002,
+      "objectType": 5,
+      "entityId": 2,
+      "encounterGroupId": null,
+      "monsterIds": null,
+      "layer": "ev_door",
+      "condition": [],
+      "inline": false,
+      "solid": true
+    },
+    {
+      "file": "ev_map.json",
+      "name": "换图事件",
+      "cell": [4, 2],
+      "rect": {
+        "x1": 4,
+        "y1": 2,
+        "x2": 4,
+        "y2": 2
+      },
+      "scriptId": 1003,
+      "objectType": 5,
+      "entityId": 3,
+      "encounterGroupId": null,
+      "monsterIds": null,
+      "layer": null,
+      "condition": null,
+      "inline": false,
+      "solid": true
+    },
+    {
+      "file": "ev_bad.json",
+      "name": "不支持的事件",
+      "cell": [5, 2],
+      "rect": {
+        "x1": 5,
+        "y1": 2,
+        "x2": 5,
+        "y2": 2
+      },
+      "scriptId": 1004,
+      "objectType": 5,
+      "entityId": 4,
+      "encounterGroupId": null,
+      "monsterIds": null,
+      "layer": null,
+      "condition": null,
+      "inline": false,
+      "solid": true
+    },
+    {
+      "file": "ev_join.json",
+      "name": "入队事件",
+      "cell": [3, 3],
+      "rect": {
+        "x1": 3,
+        "y1": 3,
+        "x2": 3,
+        "y2": 3
+      },
+      "scriptId": 1006,
+      "objectType": 5,
+      "entityId": 5,
+      "encounterGroupId": null,
+      "monsterIds": null,
+      "layer": null,
+      "condition": null,
+      "inline": false,
+      "solid": true
+    },
+    {
+      "file": "ev_leave.json",
+      "name": "离队事件",
+      "cell": [4, 3],
+      "rect": {
+        "x1": 4,
+        "y1": 3,
+        "x2": 4,
+        "y2": 3
+      },
+      "scriptId": 1007,
+      "objectType": 5,
+      "entityId": 6,
+      "encounterGroupId": null,
+      "monsterIds": null,
+      "layer": null,
+      "condition": null,
+      "inline": false,
+      "solid": true
+    },
+    {
+      "file": "ev_dismount.json",
+      "name": "下车事件",
+      "cell": [5, 3],
+      "rect": {
+        "x1": 5,
+        "y1": 3,
+        "x2": 5,
+        "y2": 3
+      },
+      "scriptId": 1008,
+      "objectType": 5,
+      "entityId": 7,
+      "encounterGroupId": null,
+      "monsterIds": null,
+      "layer": null,
+      "condition": null,
+      "inline": false,
+      "solid": true
+    },
+    {
+      "file": "ev_once.json",
+      "name": "一次性事件",
+      "cell": [2, 4],
+      "rect": {
+        "x1": 2,
+        "y1": 4,
+        "x2": 2,
+        "y2": 4
+      },
+      "scriptId": 1009,
+      "objectType": 2,
+      "entityId": 8,
+      "encounterGroupId": null,
+      "monsterIds": null,
+      "layer": null,
+      "condition": null,
+      "inline": false
+    },
+    {
+      "file": "ev_choice.json",
+      "name": "选项事件",
+      "cell": [3, 4],
+      "rect": {
+        "x1": 3,
+        "y1": 4,
+        "x2": 3,
+        "y2": 4
+      },
+      "scriptId": 1010,
+      "objectType": 5,
+      "entityId": 9,
+      "encounterGroupId": null,
+      "monsterIds": null,
+      "layer": null,
+      "condition": null,
+      "inline": false,
+      "solid": true
+    },
+    {
+      "file": "ev_first.json",
+      "name": "先设旗标",
+      "cell": [4, 4],
+      "rect": {
+        "x1": 4,
+        "y1": 4,
+        "x2": 4,
+        "y2": 4
+      },
+      "scriptId": 1011,
+      "objectType": 2,
+      "entityId": 10,
+      "encounterGroupId": null,
+      "monsterIds": null,
+      "layer": null,
+      "condition": null,
+      "inline": false
+    },
+    {
+      "file": "ev_after.json",
+      "name": "后触发",
+      "cell": [5, 4],
+      "rect": {
+        "x1": 5,
+        "y1": 4,
+        "x2": 5,
+        "y2": 4
+      },
+      "scriptId": 1012,
+      "objectType": 5,
+      "entityId": 11,
+      "encounterGroupId": null,
+      "monsterIds": null,
+      "layer": null,
+      "condition": [
+        {
+          "flag": "ScenarioFlag1",
+          "index": 50,
+          "value": 1
+        }
+      ],
+      "inline": false,
+      "solid": true
+    },
+    {
+      "file": "ev_missing_landing.json",
+      "name": "缺落点事件",
+      "cell": [0, 1],
+      "rect": {
+        "x1": 0,
+        "y1": 1,
+        "x2": 0,
+        "y2": 1
+      },
+      "scriptId": 1013,
+      "objectType": 2,
+      "entityId": 12,
+      "encounterGroupId": null,
+      "monsterIds": null,
+      "layer": null,
+      "condition": null,
+      "inline": false
+    },
+    {
+      "file": "ev_e_test.json",
+      "name": "属性计算",
+      "cell": [1, 2],
+      "rect": {
+        "x1": 1,
+        "y1": 2,
+        "x2": 1,
+        "y2": 2
+      },
+      "scriptId": 1020,
+      "objectType": 2,
+      "entityId": null,
+      "solid": false,
+      "encounterGroupId": null,
+      "monsterIds": null,
+      "layer": null,
+      "condition": null,
+      "inline": false
+    },
+    {
+      "file": "ev_e_test.json",
+      "name": "开放职业",
+      "cell": [5, 0],
+      "rect": {
+        "x1": 5,
+        "y1": 0,
+        "x2": 5,
+        "y2": 0
+      },
+      "scriptId": 1021,
+      "objectType": 5,
+      "entityId": null,
+      "solid": true,
+      "encounterGroupId": null,
+      "monsterIds": null,
+      "layer": null,
+      "condition": null,
+      "inline": false
+    },
+    {
+      "file": "ev_e_test.json",
+      "name": "加状态",
+      "cell": [1, 4],
+      "rect": {
+        "x1": 1,
+        "y1": 4,
+        "x2": 1,
+        "y2": 4
+      },
+      "scriptId": 1022,
+      "objectType": 5,
+      "entityId": null,
+      "solid": true,
+      "encounterGroupId": null,
+      "monsterIds": null,
+      "layer": null,
+      "condition": null,
+      "inline": false
+    },
+    {
+      "file": "ev_e_test.json",
+      "name": "去状态",
+      "cell": [1, 5],
+      "rect": {
+        "x1": 1,
+        "y1": 5,
+        "x2": 1,
+        "y2": 5
+      },
+      "scriptId": 1023,
+      "objectType": 5,
+      "entityId": null,
+      "solid": true,
+      "encounterGroupId": null,
+      "monsterIds": null,
+      "layer": null,
+      "condition": null,
+      "inline": false
+    },
+    {
+      "file": "ev_e_test.json",
+      "name": "开始计时",
+      "cell": [0, 0],
+      "rect": {
+        "x1": 0,
+        "y1": 0,
+        "x2": 0,
+        "y2": 0
+      },
+      "scriptId": 1024,
+      "objectType": 5,
+      "entityId": null,
+      "solid": true,
+      "encounterGroupId": null,
+      "monsterIds": null,
+      "layer": null,
+      "condition": null,
+      "inline": false
+    },
+    {
+      "file": "ev_e_test.json",
+      "name": "结束计时",
+      "cell": [0, 2],
+      "rect": {
+        "x1": 0,
+        "y1": 2,
+        "x2": 0,
+        "y2": 2
+      },
+      "scriptId": 1025,
+      "objectType": 5,
+      "entityId": null,
+      "solid": true,
+      "encounterGroupId": null,
+      "monsterIds": null,
+      "layer": null,
+      "condition": null,
+      "inline": false
+    },
+    {
+      "file": "ev_e_test.json",
+      "name": "换脚本",
+      "cell": [0, 3],
+      "rect": {
+        "x1": 0,
+        "y1": 3,
+        "x2": 0,
+        "y2": 3
+      },
+      "scriptId": 1026,
+      "objectType": 5,
+      "entityId": null,
+      "solid": true,
+      "encounterGroupId": null,
+      "monsterIds": null,
+      "layer": null,
+      "condition": null,
+      "inline": false
+    },
+    {
+      "file": "ev_e_test.json",
+      "name": "换脚本目标",
+      "cell": [0, 4],
+      "rect": {
+        "x1": 0,
+        "y1": 4,
+        "x2": 0,
+        "y2": 4
+      },
+      "scriptId": 1027,
+      "objectType": 5,
+      "entityId": null,
+      "solid": true,
+      "encounterGroupId": null,
+      "monsterIds": null,
+      "layer": null,
+      "condition": null,
+      "inline": false
+    },
+    {
+      "file": "ev_e_test.json",
+      "name": "未知触发方式",
+      "cell": [0, 5],
+      "rect": {
+        "x1": 0,
+        "y1": 5,
+        "x2": 0,
+        "y2": 5
+      },
+      "scriptId": 1028,
+      "objectType": 7,
+      "entityId": null,
+      "solid": false,
+      "encounterGroupId": null,
+      "monsterIds": null,
+      "layer": null,
+      "condition": null,
+      "inline": false
+    },
+    {
+      "file": "ev_e_test.json",
+      "name": "变量条件",
+      "cell": [5, 1],
+      "rect": {
+        "x1": 5,
+        "y1": 1,
+        "x2": 5,
+        "y2": 1
+      },
+      "scriptId": 1031,
+      "objectType": 2,
+      "entityId": null,
+      "solid": false,
+      "encounterGroupId": null,
+      "monsterIds": null,
+      "layer": null,
+      "condition": null,
+      "inline": false
+    },
+    {
+      "file": "ev_e_test.json",
+      "name": "计时器到期",
+      "cell": [4, 5],
+      "rect": {
+        "x1": 4,
+        "y1": 5,
+        "x2": 4,
+        "y2": 5
+      },
+      "scriptId": 1032,
+      "objectType": 5,
+      "entityId": null,
+      "solid": true,
+      "encounterGroupId": null,
+      "monsterIds": null,
+      "layer": null,
+      "condition": null,
+      "inline": false
+    },
+    {
+      "file": "ev_e_test.json",
+      "name": "状态编号",
+      "cell": [2, 0],
+      "rect": {
+        "x1": 2,
+        "y1": 0,
+        "x2": 2,
+        "y2": 0
+      },
+      "scriptId": 1033,
+      "objectType": 5,
+      "entityId": null,
+      "solid": true,
+      "encounterGroupId": null,
+      "monsterIds": null,
+      "layer": null,
+      "condition": null,
+      "inline": false
+    },
+    {
+      "file": "ev_e_test.json",
+      "name": "未知状态编号",
+      "cell": [3, 0],
+      "rect": {
+        "x1": 3,
+        "y1": 0,
+        "x2": 3,
+        "y2": 0
+      },
+      "scriptId": 1034,
+      "objectType": 5,
+      "entityId": null,
+      "solid": true,
+      "encounterGroupId": null,
+      "monsterIds": null,
+      "layer": null,
+      "condition": null,
+      "inline": false
+    },
+    {
+      "file": "ev_e_test.json",
+      "name": "去掉状态编号",
+      "cell": [4, 0],
+      "rect": {
+        "x1": 4,
+        "y1": 0,
+        "x2": 4,
+        "y2": 0
+      },
+      "scriptId": 1035,
+      "objectType": 5,
+      "entityId": null,
+      "solid": true,
+      "encounterGroupId": null,
+      "monsterIds": null,
+      "layer": null,
+      "condition": null,
+      "inline": false
+    },
+    {
+      "file": "ev_e_test.json",
+      "name": "放交通工具",
+      "cell": [2, 1],
+      "rect": {
+        "x1": 2,
+        "y1": 1,
+        "x2": 2,
+        "y2": 1
+      },
+      "scriptId": 1036,
+      "objectType": 5,
+      "entityId": null,
+      "solid": true,
+      "encounterGroupId": null,
+      "monsterIds": null,
+      "layer": null,
+      "condition": null,
+      "inline": false
+    },
+    {
+      "file": "ev_e_test.json",
+      "name": "骑上交通工具",
+      "cell": [3, 1],
+      "rect": {
+        "x1": 3,
+        "y1": 1,
+        "x2": 3,
+        "y2": 1
+      },
+      "scriptId": 1037,
+      "objectType": 5,
+      "entityId": null,
+      "solid": true,
+      "encounterGroupId": null,
+      "monsterIds": null,
+      "layer": null,
+      "condition": null,
+      "inline": false
+    },
+    {
+      "file": "ev_e_test.json",
+      "name": "扣钱",
+      "cell": [4, 1],
+      "rect": {
+        "x1": 4,
+        "y1": 1,
+        "x2": 4,
+        "y2": 1
+      },
+      "scriptId": 1038,
+      "objectType": 5,
+      "entityId": null,
+      "solid": true,
+      "encounterGroupId": null,
+      "monsterIds": null,
+      "layer": null,
+      "condition": null,
+      "inline": false
+    },
+    {
+      "file": "ev_e_restore.json",
+      "name": "踩上回复点",
+      "cell": [2, 5],
+      "rect": {
+        "x1": 2,
+        "y1": 5,
+        "x2": 2,
+        "y2": 5
+      },
+      "scriptId": 1040,
+      "objectType": 2,
+      "entityId": 50,
+      "solid": null,
+      "encounterGroupId": null,
+      "monsterIds": null,
+      "layer": null,
+      "condition": null,
+      "inline": false
+    },
+    {
+      "file": "ev_e_restore.json",
+      "name": "调查回复点",
+      "cell": [1, 0],
+      "rect": {
+        "x1": 1,
+        "y1": 0,
+        "x2": 1,
+        "y2": 0
+      },
+      "scriptId": 1040,
+      "objectType": 5,
+      "entityId": 51,
+      "solid": true,
+      "encounterGroupId": null,
+      "monsterIds": null,
+      "layer": null,
+      "condition": null,
+      "inline": false
+    }
+  ],
+  "jumps": [],
+  "npcs": [
+    {
+      "cell": [2, 3],
+      "name": "测试NPC",
+      "objectType": 6,
+      "file": "entity_default.json",
+      "entityId": 20,
+      "messageKey": null,
+      "scriptId": 1005,
+      "shopId": null
+    },
+    {
+      "cell": [5, 5],
+      "name": "改脚本NPC",
+      "objectType": 6,
+      "file": "entity_default.json",
+      "entityId": 30,
+      "messageKey": null,
+      "scriptId": 1029,
+      "shopId": null
+    },
+    {
+      "cell": [0, 5],
+      "name": "测试送礼NPC",
+      "objectType": 6,
+      "file": "entity_default.json",
+      "entityId": 40,
+      "messageKey": null,
+      "scriptId": 1039,
+      "shopId": null
+    }
+  ],
+  "hiddenItems": [
+    {
+      "cell": [3, 4],
+      "contentId": 10,
+      "contentNum": 1,
+      "flagId": null,
+      "script": "sc_e_choice"
+    }
+  ],
+  "hiddenItemSkipped": 0,
+  "savePoints": [
+    {
+      "cell": [1, 3],
+      "name": "测试存档点",
+      "objectType": 14
+    }
+  ],
+  "restorePoints": [
+    {
+      "cell": [2, 5],
+      "name": "踩上回复点",
+      "objectType": 2
+    },
+    {
+      "cell": [1, 0],
+      "name": "调查回复点",
+      "objectType": 5
+    }
+  ],
+  "moveAreas": [],
+  "collision": [
+    {
+      "name": "GroundCollision",
+      "width": 6,
+      "height": 6,
+      "rows": ["111111", "111111", "111111", "111111", "111111", "111111"]
+    }
+  ],
+  "damage": [],
+  "hiddenPassages": [],
+  "toLayers": [],
+  "unresolved": [],
+  "worldExits": [],
+  "points": [{ "id": 1, "cell": [4, 4] }],
+  "requiredStepsMin": 100,
+  "requiredStepsMax": 150,
+  "subtractSteps": 5
+}

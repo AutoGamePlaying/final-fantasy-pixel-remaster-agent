@@ -1,0 +1,50 @@
+{
+  "10": {
+    "id": 10,
+    "kind": "item",
+    "typeId": 1,
+    "typeValue": 1,
+    "nameKey": "MSG_TEST_ITEM_10",
+    "names": {
+      "ja": "テストポーション",
+      "en": "Test Potion",
+      "zhc": "测试药水"
+    }
+  },
+  "44": {
+    "id": 44,
+    "kind": "item",
+    "typeId": 1,
+    "typeValue": 2,
+    "nameKey": "MSG_TEST_ITEM_44",
+    "names": {
+      "ja": "テストの鍵",
+      "en": "Test Key",
+      "zhc": "测试钥匙"
+    }
+  },
+  "50": {
+    "id": 50,
+    "kind": "item",
+    "typeId": 1,
+    "typeValue": 3,
+    "nameKey": "MSG_TEST_ITEM_50",
+    "names": {
+      "ja": "テストの品",
+      "en": "Test Thing",
+      "zhc": "测试道具"
+    }
+  },
+  "99": {
+    "id": 99,
+    "kind": "gil",
+    "typeId": 0,
+    "typeValue": 0,
+    "nameKey": "MSG_TEST_GIL",
+    "names": {
+      "ja": "ギル",
+      "en": "Gil",
+      "zhc": "金币"
+    }
+  }
+}

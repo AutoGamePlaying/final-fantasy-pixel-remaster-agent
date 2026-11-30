@@ -1,0 +1,298 @@
+{
+  "version": 1,
+  "chapter": 1,
+  "goal": "测试第 1 章：走完测试镇并打测试首领",
+  "endEvent": {
+    "kind": "event",
+    "mapId": 9001,
+    "file": "ev_test.json",
+    "entityId": 7
+  },
+  "segments": [
+    {
+      "version": 1,
+      "section": "测试段",
+      "goal": "测试段目标",
+      "notes": "测试段备注",
+      "prep": {
+        "jobs": [
+          {
+            "member": "角色甲",
+            "job": "测试职业",
+            "abilities": ["测试能力"]
+          }
+        ],
+        "equip": "optimize",
+        "buy": [
+          {
+            "item": "测试药水",
+            "count": 1
+          }
+        ],
+        "rows": [
+          {
+            "member": "角色甲",
+            "row": "front"
+          }
+        ]
+      },
+      "stations": [
+        {
+          "to": "1:1,1",
+          "do": "open",
+          "why": "唯一宝箱"
+        },
+        {
+          "to": "1:3,3",
+          "do": "open",
+          "why": "隐藏宝箱"
+        },
+        {
+          "to": "1:4,4",
+          "do": "open",
+          "why": "无旗标隐藏道具"
+        },
+        {
+          "to": "1:2,2",
+          "do": "open",
+          "why": "同格两个宝箱"
+        },
+        {
+          "to": "1:5,5",
+          "do": "open",
+          "why": "同格两个隐藏道具"
+        },
+        {
+          "to": "1:14,14",
+          "do": "talk",
+          "why": "唯一 NPC"
+        },
+        {
+          "to": "1:13,13",
+          "do": "talk",
+          "why": "同格两个 NPC"
+        },
+        {
+          "to": "1:6,6",
+          "do": "story",
+          "why": "唯一剧情事件"
+        },
+        {
+          "to": "1:9,9",
+          "do": "switch",
+          "why": "机关事件"
+        },
+        {
+          "to": "1:7,7",
+          "do": "boss",
+          "why": "首领事件"
+        },
+        {
+          "to": "1:11,11",
+          "do": "boss",
+          "why": "首领格是墙"
+        },
+        {
+          "to": "1:0,1",
+          "do": "save",
+          "why": "存档点"
+        },
+        {
+          "to": "1:0,2",
+          "do": "heal",
+          "why": "回复点"
+        },
+        {
+          "to": "1:10,10",
+          "do": "buy",
+          "why": "商店",
+          "items": [
+            {
+              "item": "测试药水",
+              "count": 2
+            }
+          ]
+        },
+        {
+          "to": "1:15,15",
+          "do": "move",
+          "why": "唯一出口"
+        },
+        {
+          "to": "1:0,14",
+          "do": "move",
+          "why": "同格两个出口"
+        },
+        {
+          "to": "2",
+          "do": "move",
+          "why": "整张地图移动"
+        },
+        {
+          "to": "1",
+          "do": "save",
+          "why": "整张地图存档"
+        },
+        {
+          "to": "2",
+          "do": "grind",
+          "why": "刷图鉴和青魔法",
+          "until": {
+            "bestiary": [500],
+            "blueMagic": ["Test Spark"],
+            "minutes": 5
+          }
+        },
+        {
+          "to": "1:12,12",
+          "do": "open",
+          "why": "空格子"
+        },
+        {
+          "to": "1:14,14",
+          "do": "choose",
+          "why": "回答 NPC 选项",
+          "choose": "是"
+        },
+        {
+          "to": "999",
+          "do": "move",
+          "why": "地图不存在"
+        },
+        {
+          "to": "1:1,1",
+          "do": "dance",
+          "why": "动作不认识"
+        },
+        {
+          "to": "测试镇",
+          "do": "move",
+          "why": "to 读不懂"
+        },
+        {
+          "to": "1:11,12",
+          "do": "open",
+          "why": "多层地图宝箱"
+        }
+      ],
+      "battle": [
+        {
+          "maps": [1],
+          "tables": [
+            {
+              "version": 2,
+              "summary": "测试普攻",
+              "roles": {},
+              "reactions": [],
+              "phases": [],
+              "rules": [
+                {
+                  "who": "all",
+                  "do": "攻击"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "bosses": [
+        {
+          "name": "测试怪影",
+          "map": 1,
+          "healFirst": true,
+          "saveFirst": true,
+          "tables": [
+            {
+              "version": 2,
+              "summary": "测试首领战",
+              "roles": {},
+              "reactions": [],
+              "phases": [],
+              "rules": [
+                {
+                  "who": "all",
+                  "do": "攻击"
+                }
+              ]
+            }
+          ],
+          "notes": "测试首领备注"
+        }
+      ],
+      "turnBack": [
+        {
+          "when": "party.lowest_hp_pct < 30",
+          "then": "heal-and-continue"
+        },
+        {
+          "when": "party.dead >= 2",
+          "then": "heal-and-continue"
+        }
+      ],
+      "dropped": [
+        {
+          "to": "1:1,1",
+          "do": "open",
+          "why": "测试不再开这个宝箱"
+        }
+      ]
+    }
+  ],
+  "growth": [
+    {
+      "before": 0,
+      "level": 3,
+      "where": "2",
+      "why": "测试练级",
+      "maxMinutes": 5
+    }
+  ],
+  "fallback": {
+    "retries": 2,
+    "bossLost": {
+      "levels": 2,
+      "where": "2",
+      "tries": 2
+    },
+    "skipOptional": true,
+    "healBelowPct": 35
+  },
+  "skipped": [
+    {
+      "kind": "bestiary",
+      "name": "500 测试怪",
+      "where": "1",
+      "why": "测试跳过图鉴"
+    },
+    {
+      "kind": "blueMagic",
+      "name": "Test Spark",
+      "where": "2",
+      "why": "测试跳过青魔法"
+    },
+    {
+      "kind": "shop",
+      "name": "测试商店",
+      "where": "1",
+      "why": "测试跳过商店"
+    },
+    {
+      "kind": "boss",
+      "name": "测试怪影",
+      "why": "测试跳过首领"
+    },
+    {
+      "kind": "hidden",
+      "name": "测试隐藏道具",
+      "where": "1",
+      "why": "测试跳过隐藏道具"
+    },
+    {
+      "kind": "chest",
+      "name": "测试宝箱甲",
+      "where": "1:1,1",
+      "why": "测试跳过宝箱"
+    }
+  ],
+  "notes": "测试章备注"
+}

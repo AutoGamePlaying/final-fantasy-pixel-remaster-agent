@@ -1,0 +1,3 @@
+id,transportation_group_id,landing_group_id,asset_id,release_flag,bgm_id,se_id,type_id,encounter_flag,message_id,start_takeoff,end_landing,start_landing,transition_inboard,up_script,down_script,confirm_landing_foot_id
+2,2,1,6,901,0,0,2,1,MSG_MAP_NAME_13,64,0,0,0,0,0,0
+12,2,1,20,911,0,0,2,0,MSG_MAP_NAME_02,0,0,0,0,0,0,0

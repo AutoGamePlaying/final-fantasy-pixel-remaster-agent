@@ -1,0 +1,50 @@
+{
+  "game": "ff5",
+  "table": "shops",
+  "rows": [
+    {
+      "id": 601,
+      "mapId": 501,
+      "areaName": "关口镇",
+      "kind": "Item",
+      "products": [
+        {
+          "itemId": 71,
+          "name": "测试药水",
+          "price": 30
+        },
+        {
+          "itemId": 72,
+          "name": "测试解毒药",
+          "price": 20
+        }
+      ]
+    },
+    {
+      "id": 602,
+      "mapId": 501,
+      "areaName": "关口镇",
+      "kind": "Item",
+      "products": [
+        {
+          "itemId": 73,
+          "name": "测试以太",
+          "price": 500
+        }
+      ]
+    },
+    {
+      "id": 603,
+      "mapId": 501,
+      "areaName": "关口镇",
+      "kind": "Item",
+      "products": [
+        {
+          "itemId": 71,
+          "name": "测试药水",
+          "price": 30
+        }
+      ]
+    }
+  ]
+}

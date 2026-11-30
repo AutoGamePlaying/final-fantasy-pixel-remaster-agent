@@ -1,0 +1,67 @@
+{
+  "id": 2,
+  "name": "Map_TestCave",
+  "title": {
+    "ja": "テストの洞窟",
+    "en": "Test Cave",
+    "zhc": "测试洞窟"
+  },
+  "packageName": "Map_TestCave",
+  "assetName": "map_test_cave",
+  "titleKey": "TEST_CAVE",
+  "areaId": 20,
+  "saveAvailable": false,
+  "width": 24,
+  "height": 24,
+  "chests": [
+    {
+      "cell": [3, 3],
+      "name": "测试隐藏宝箱",
+      "contentId": 14,
+      "contentNum": 1,
+      "flagId": 13,
+      "hidden": true
+    }
+  ],
+  "exits": [
+    {
+      "cell": [2, 2],
+      "name": "回测试镇",
+      "toMap": 1,
+      "toPoint": 1,
+      "kind": "goto"
+    },
+    {
+      "cell": [2, 2],
+      "name": "去测试世界",
+      "toMap": 3,
+      "toPoint": null,
+      "kind": "goto"
+    }
+  ],
+  "events": [],
+  "jumps": [],
+  "npcs": [],
+  "hiddenItems": [
+    {
+      "cell": [3, 3],
+      "contentId": 14,
+      "contentNum": 1,
+      "flagId": 13,
+      "script": null
+    }
+  ],
+  "hiddenItemSkipped": 0,
+  "savePoints": [],
+  "restorePoints": [],
+  "moveAreas": [],
+  "collision": [],
+  "damage": [],
+  "hiddenPassages": [],
+  "toLayers": [],
+  "unresolved": [],
+  "worldExits": [],
+  "requiredStepsMin": 100,
+  "requiredStepsMax": 150,
+  "subtractSteps": 5
+}

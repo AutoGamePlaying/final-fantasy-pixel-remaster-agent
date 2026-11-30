@@ -1,0 +1,23 @@
+{
+  "map": [
+    {
+      "name": "Map_70001",
+      "entity": [
+        {
+          "name": "ev_e_9101",
+          "inline": "eyJsYXllcnMiOlt7Im5hbWUiOiJJbmxpbmVPYmplY3RzIiwidHlwZSI6Im9iamVjdGdyb3VwIiwib2JqZWN0cyI6W3siZ2lkIjozMCwieCI6MTQ0LCJ5Ijo2NCwid2lkdGgiOjE2LCJoZWlnaHQiOjE2LCJuYW1lIjoic2NfdGVzdF9pbmxpbmU65rWL6K+V5YaF5bWM5LqL5Lu2IiwicHJvcGVydGllcyI6W3sibmFtZSI6Im9iamVjdF90eXBlIiwidmFsdWUiOjJ9LHsibmFtZSI6InNjcmlwdF9pZCIsInZhbHVlIjo5MDJ9XX1dfV19"
+        }
+      ],
+      "script": [
+        {
+          "name": "sc_map_70001",
+          "inline": "eyJNbmVtb25pY3MiOlt7Im1uZW1vbmljIjoiQnJhbmNoIiwib3BlcmFuZHMiOnsiaVZhbHVlcyI6WzQsMSwyXSwic1ZhbHVlcyI6WyJTY2VuYXJpb0ZsYWdUZXN0Iiwi77ydIl19fSx7Im1uZW1vbmljIjoiRXhpdCIsIm9wZXJhbmRzIjp7fX0seyJtbmVtb25pYyI6IlNldEVudGl0aWVzIiwib3BlcmFuZHMiOnsic1ZhbHVlcyI6WyJldl9lXzkxMDEiXX19XX0="
+        },
+        {
+          "name": "sc_test_event",
+          "inline": "eyJNbmVtb25pY3MiOlt7Im1uZW1vbmljIjoiQ2hhbmdlTWFwIiwib3BlcmFuZHMiOnsiaVZhbHVlcyI6WzEyLDNdfX1dfQ=="
+        }
+      ]
+    }
+  ]
+}

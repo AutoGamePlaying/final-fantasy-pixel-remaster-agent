@@ -1,0 +1,108 @@
+{
+  "Name": "sc_map_Puppet",
+  "Segments": [
+    { "Label": "Main", "EntryPoint": 0, "Count": 7 },
+    { "Label": "Puppet_0000", "EntryPoint": 7, "Count": 4 },
+    { "Label": "Puppet_0001", "EntryPoint": 11, "Count": 3 }
+  ],
+  "Mnemonics": [
+    {
+      "label": "Main",
+      "mnemonic": "Branch",
+      "type": 1,
+      "comment": "",
+      "operands": { "iValues": [1, 1, 3], "rValues": [], "sValues": ["ScenarioFlag1", "＝", "imm"] }
+    },
+    {
+      "label": "",
+      "mnemonic": "Exit",
+      "type": 1,
+      "comment": "",
+      "operands": { "iValues": [], "rValues": [], "sValues": [] }
+    },
+    {
+      "label": "",
+      "mnemonic": "Nop",
+      "type": 1,
+      "comment": "",
+      "operands": { "iValues": [], "rValues": [], "sValues": [] }
+    },
+    {
+      "label": "",
+      "mnemonic": "SetPuppet",
+      "type": 1,
+      "comment": "",
+      "operands": { "iValues": [0, -1001, 7], "rValues": [], "sValues": [] }
+    },
+    {
+      "label": "",
+      "mnemonic": "SetPuppet",
+      "type": 1,
+      "comment": "",
+      "operands": { "iValues": [1, 42, 11], "rValues": [], "sValues": [] }
+    },
+    {
+      "label": "",
+      "mnemonic": "ExecPuppet",
+      "type": 1,
+      "comment": "",
+      "operands": { "iValues": [0], "rValues": [], "sValues": [] }
+    },
+    {
+      "label": "",
+      "mnemonic": "Exit",
+      "type": 1,
+      "comment": "",
+      "operands": { "iValues": [], "rValues": [], "sValues": [] }
+    },
+    {
+      "label": "Puppet_0000",
+      "mnemonic": "Nop",
+      "type": 2,
+      "comment": "",
+      "operands": { "iValues": [], "rValues": [], "sValues": [] }
+    },
+    {
+      "label": "",
+      "mnemonic": "SetPos",
+      "type": 2,
+      "comment": "",
+      "operands": { "iValues": [2, 1, 0], "rValues": [], "sValues": [] }
+    },
+    {
+      "label": "",
+      "mnemonic": "Move",
+      "type": 2,
+      "comment": "",
+      "operands": { "iValues": [1, 2, 0], "rValues": [], "sValues": [] }
+    },
+    {
+      "label": "",
+      "mnemonic": "Exit",
+      "type": 2,
+      "comment": "",
+      "operands": { "iValues": [], "rValues": [], "sValues": [] }
+    },
+    {
+      "label": "Puppet_0001",
+      "mnemonic": "Nop",
+      "type": 2,
+      "comment": "",
+      "operands": { "iValues": [], "rValues": [], "sValues": [] }
+    },
+    {
+      "label": "",
+      "mnemonic": "Move",
+      "type": 2,
+      "comment": "",
+      "operands": { "iValues": [1, 1, 0], "rValues": [], "sValues": [] }
+    },
+    {
+      "label": "",
+      "mnemonic": "Exit",
+      "type": 2,
+      "comment": "",
+      "operands": { "iValues": [], "rValues": [], "sValues": [] }
+    }
+  ]
+}

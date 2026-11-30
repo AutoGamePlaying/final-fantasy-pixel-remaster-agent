@@ -1,0 +1,60 @@
+{
+  "id": 6,
+  "name": "Map_TestSea",
+  "title": {
+    "ja": "テストの海",
+    "en": "Test Sea",
+    "zhc": "测试海"
+  },
+  "packageName": "Map_TestSea",
+  "assetName": "map_test_sea",
+  "titleKey": "TEST_SEA",
+  "areaId": 60,
+  "saveAvailable": false,
+  "width": 8,
+  "height": 5,
+  "chests": [],
+  "exits": [],
+  "events": [],
+  "jumps": [],
+  "npcs": [],
+  "hiddenItems": [],
+  "hiddenItemSkipped": 0,
+  "savePoints": [],
+  "restorePoints": [],
+  "moveAreas": [],
+  "collision": [],
+  "damage": [],
+  "hiddenPassages": [],
+  "toLayers": [],
+  "unresolved": [],
+  "world": {
+    "width": 8,
+    "height": 5,
+    "modes": {
+      "walk": ["00001111", "00001111", "00001111", "11110000", "11110000"],
+      "chocobo": ["00001111", "00001111", "00001111", "11110000", "11110000"],
+      "ship": ["11110000", "11110000", "11110000", "00001111", "00001111"],
+      "airship": ["11111111", "11111111", "11111111", "11111111", "11111111"]
+    },
+    "points": [
+      {
+        "point": 2000,
+        "cell": [4, 1],
+        "name": "岸边"
+      }
+    ],
+    "terrain": [
+      "16,16,16,16,3,3,3,3",
+      "16,16,16,16,3,3,3,3",
+      "16,16,16,16,3,3,3,3",
+      "3,3,3,3,16,16,16,16",
+      "3,3,3,3,16,16,16,16"
+    ]
+  },
+  "worldExits": [],
+  "points": [],
+  "requiredStepsMin": 100,
+  "requiredStepsMax": 150,
+  "subtractSteps": 5
+}

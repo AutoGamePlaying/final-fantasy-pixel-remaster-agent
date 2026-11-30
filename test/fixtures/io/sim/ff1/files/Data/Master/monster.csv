@@ -1,0 +1,3 @@
+id,mes_id_name,boss,exp,gil,abp
+50,MSG_TEST_MONSTER_50,0,30,15,2
+51,MSG_TEST_MONSTER_51,1,40,20,3

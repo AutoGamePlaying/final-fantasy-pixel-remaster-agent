@@ -1,0 +1,34 @@
+{
+  "Name": "sc_e_missing_landing",
+  "Segments": [
+    {
+      "Label": "Main",
+      "EntryPoint": 0,
+      "Count": 2
+    }
+  ],
+  "Mnemonics": [
+    {
+      "label": "",
+      "mnemonic": "ChangeMap",
+      "type": 1,
+      "comment": "",
+      "operands": {
+        "iValues": [11, 999],
+        "rValues": [],
+        "sValues": []
+      }
+    },
+    {
+      "label": "",
+      "mnemonic": "Exit",
+      "type": 1,
+      "comment": "",
+      "operands": {
+        "iValues": [],
+        "rValues": [],
+        "sValues": []
+      }
+    }
+  ]
+}

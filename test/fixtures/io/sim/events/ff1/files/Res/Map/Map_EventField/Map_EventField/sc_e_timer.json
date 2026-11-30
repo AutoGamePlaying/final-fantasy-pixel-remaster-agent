@@ -1,0 +1,34 @@
+{
+  "Name": "sc_e_timer",
+  "Segments": [
+    {
+      "Label": "Main",
+      "EntryPoint": 0,
+      "Count": 2
+    }
+  ],
+  "Mnemonics": [
+    {
+      "label": "Main",
+      "mnemonic": "SetTimer",
+      "type": 1,
+      "comment": "",
+      "operands": {
+        "iValues": [1, 0],
+        "rValues": [2.5],
+        "sValues": ["sc_timer_timeout"]
+      }
+    },
+    {
+      "label": "",
+      "mnemonic": "Exit",
+      "type": 1,
+      "comment": "",
+      "operands": {
+        "iValues": [],
+        "rValues": [],
+        "sValues": []
+      }
+    }
+  ]
+}

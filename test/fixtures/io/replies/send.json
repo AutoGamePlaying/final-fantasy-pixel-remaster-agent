@@ -1,0 +1,278 @@
+{
+  "full": {
+    "pos": {
+      "ok": true,
+      "pos": {
+        "map": 101,
+        "area": 7,
+        "areaType": 1,
+        "areaText": "测试村",
+        "state": "Player",
+        "cell": [12, 8],
+        "dir": "Down",
+        "moving": false,
+        "dialog": false,
+        "battle": false,
+        "saves": 4,
+        "timer": {
+          "active": true,
+          "seconds": 71.5,
+          "paused": false
+        }
+      }
+    },
+    "collision": {
+      "ok": true,
+      "collision": {
+        "name": "测试碰撞",
+        "searchLayer": 1,
+        "playerCell": [12, 8],
+        "layers": [
+          {
+            "name": "Ground",
+            "rows": ["0000", "0110", "0000"]
+          },
+          {
+            "name": "Upper",
+            "rows": ["3333", "3003", "3333"]
+          }
+        ]
+      }
+    },
+    "entities": {
+      "ok": true,
+      "entities": {
+        "total": 4,
+        "entities": [
+          {
+            "kind": "Event",
+            "class": "PropertyEvent",
+            "name": "测试事件",
+            "cell": [10, 7],
+            "active": true,
+            "id": 31,
+            "myLayer": 1,
+            "script": 9,
+            "linkObjectId": 44,
+            "gimmick": true,
+            "switchSeconds": 2.5,
+            "gimmickArea": {
+              "x": 10,
+              "y": 7,
+              "width": 2,
+              "height": 1
+            }
+          },
+          {
+            "kind": "TresureBox",
+            "class": "PropertyTresureBox",
+            "name": "测试宝箱",
+            "cell": [11, 7],
+            "active": true,
+            "id": 32,
+            "content": 77,
+            "num": 2,
+            "flag": 12,
+            "hidden": false,
+            "treasureType": 1,
+            "opened": false,
+            "contentName": "测试剑"
+          },
+          {
+            "kind": "ToLayer",
+            "name": "测试换层",
+            "cell": [9, 8],
+            "active": true,
+            "id": 33,
+            "layer": 2,
+            "myLayer": 1
+          },
+          {
+            "kind": "PointIn",
+            "name": "落下点",
+            "cell": [9, 9],
+            "active": true,
+            "id": 34,
+            "myLayer": 2,
+            "tile": [9, 9, 2],
+            "pos": [9, 9, 2]
+          }
+        ]
+      }
+    },
+    "cells": {
+      "ok": true,
+      "cells": {
+        "center": [12, 8],
+        "at": [11, 8],
+        "origin": [10, 7],
+        "attr": [
+          [0, 1, 2],
+          [3, null, 5]
+        ]
+      }
+    },
+    "walkpath": {
+      "ok": false,
+      "reason": "blocked",
+      "index": 2,
+      "steps": 1,
+      "next": [13, 8],
+      "pos": {
+        "map": 101,
+        "state": "Player",
+        "cell": [12, 8],
+        "dir": "Right",
+        "moving": false,
+        "dialog": false,
+        "battle": false,
+        "saves": 4
+      }
+    },
+    "walk": {
+      "ok": true,
+      "error": null,
+      "steps": 3,
+      "pos": {
+        "map": 101,
+        "state": "Player",
+        "cell": [12, 8],
+        "moving": false,
+        "dialog": false,
+        "battle": false,
+        "saves": 4
+      }
+    },
+    "wait": {
+      "ok": true,
+      "pos": {
+        "map": 101,
+        "state": "Player",
+        "cell": [12, 8],
+        "moving": false,
+        "dialog": true,
+        "battle": false,
+        "saves": 4
+      }
+    },
+    "keys": {
+      "ok": true,
+      "sent": 3,
+      "via": "game",
+      "error": null
+    },
+    "hold": {
+      "ok": true,
+      "error": null
+    },
+    "stop": {
+      "ok": true,
+      "error": null
+    },
+    "story": {
+      "ok": true,
+      "stop": "choice",
+      "kind": "select",
+      "options": ["是", "否"],
+      "pages": 5,
+      "map": 101,
+      "cell": [12, 8],
+      "error": null
+    },
+    "route": {
+      "ok": true,
+      "route": {
+        "from": [12, 8],
+        "cells": [
+          [12, 8],
+          [12, 9],
+          [13, 9]
+        ],
+        "tries": {
+          "used": "theirs",
+          "theirs": 3
+        }
+      }
+    },
+    "status": {
+      "ok": true,
+      "focused": true,
+      "locked": false,
+      "foreground": "测试窗口",
+      "gameButtons": true,
+      "error": null
+    },
+    "leave": {
+      "ok": true,
+      "presses": 2,
+      "pos": {
+        "state": "Player",
+        "map": 41,
+        "cell": [6, 7]
+      },
+      "error": null
+    },
+    "battle": {
+      "ok": true,
+      "presses": 12,
+      "seconds": 8.5,
+      "pos": {
+        "state": "Player",
+        "map": 7,
+        "cell": [1, 2]
+      }
+    }
+  },
+  "missing": {
+    "pos": {
+      "ok": true,
+      "pos": {}
+    },
+    "collision": {
+      "ok": true,
+      "collision": {}
+    },
+    "entities": {
+      "ok": true,
+      "entities": {}
+    },
+    "cells": {
+      "ok": true,
+      "cells": {}
+    },
+    "walkpath": {
+      "ok": false
+    },
+    "walk": {
+      "ok": false
+    },
+    "wait": {
+      "ok": false
+    },
+    "keys": {
+      "ok": false
+    },
+    "hold": {
+      "ok": false
+    },
+    "stop": {
+      "ok": false
+    },
+    "story": {
+      "ok": false
+    },
+    "route": {
+      "ok": true,
+      "route": {}
+    },
+    "status": {
+      "ok": false
+    },
+    "leave": {
+      "ok": true
+    },
+    "battle": {
+      "ok": true
+    }
+  }
+}

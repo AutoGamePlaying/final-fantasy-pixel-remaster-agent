@@ -1,0 +1,12 @@
+{
+  "game": "ff1",
+  "maps": 6,
+  "chests": 1,
+  "hiddenItems": 1,
+  "events": 1,
+  "npcs": 1,
+  "exits": 5,
+  "savePoints": 1,
+  "restorePoints": 1,
+  "items": 2
+}

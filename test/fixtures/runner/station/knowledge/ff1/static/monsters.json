@@ -1,0 +1,40 @@
+{
+  "game": "ff1",
+  "table": "monsters",
+  "rows": [
+    {
+      "id": 60,
+      "name": "测试小怪",
+      "bookId": 600,
+      "level": 2,
+      "hp": 12,
+      "mp": 0,
+      "weak": [],
+      "absorb": [],
+      "nullify": [],
+      "statusImmune": [],
+      "drops": [],
+      "steal": [],
+      "boss": false,
+      "scriptId": null,
+      "moves": null
+    },
+    {
+      "id": 61,
+      "name": "测试首领",
+      "bookId": 601,
+      "level": 5,
+      "hp": 40,
+      "mp": 8,
+      "weak": ["火"],
+      "absorb": [],
+      "nullify": [],
+      "statusImmune": [],
+      "drops": [],
+      "steal": [],
+      "boss": true,
+      "scriptId": null,
+      "moves": null
+    }
+  ]
+}

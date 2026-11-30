@@ -1,0 +1,11 @@
+{
+  "layers": [
+    {
+      "name": "GroundAttribute",
+      "type": "tilelayer",
+      "width": 3,
+      "height": 2,
+      "data": [5, 17, 6, 6, 5, 17]
+    }
+  ]
+}

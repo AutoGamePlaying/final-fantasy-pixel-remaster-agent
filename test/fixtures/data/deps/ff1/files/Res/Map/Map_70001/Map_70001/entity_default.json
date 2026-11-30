@@ -1,0 +1,136 @@
+{
+  "layers": [
+    {
+      "name": "TestObjects",
+      "type": "objectgroup",
+      "width": 10,
+      "height": 5,
+      "objects": [
+        {
+          "gid": 1,
+          "x": 32,
+          "y": 48,
+          "width": 16,
+          "height": 16,
+          "name": "测试宝箱甲",
+          "properties": [
+            { "name": "object_type", "value": 7 },
+            { "name": "content_id", "value": 101 },
+            { "name": "flag_id", "value": 500 }
+          ]
+        },
+        {
+          "gid": 2,
+          "x": 64,
+          "y": 48,
+          "width": 16,
+          "height": 16,
+          "name": "测试暗格",
+          "properties": [
+            { "name": "object_type", "value": 7 },
+            { "name": "content_id", "value": 102 },
+            { "name": "flag_id", "value": 501 }
+          ]
+        },
+        {
+          "gid": 3,
+          "x": 80,
+          "y": 48,
+          "width": 16,
+          "height": 16,
+          "name": "测试门",
+          "properties": [
+            { "name": "object_type", "value": 3 },
+            { "name": "map_id", "value": 2 },
+            { "name": "point_id", "value": 7 }
+          ]
+        },
+        {
+          "gid": 4,
+          "x": 16,
+          "y": 48,
+          "width": 16,
+          "height": 16,
+          "name": "测试店员",
+          "properties": [
+            { "name": "object_type", "value": 17 },
+            { "name": "entity_id", "value": 31 },
+            { "name": "product_group_id", "value": 9 }
+          ]
+        },
+        {
+          "gid": 5,
+          "x": 0,
+          "y": 32,
+          "width": 16,
+          "height": 16,
+          "name": "SavePoint_测试",
+          "properties": [{ "name": "object_type", "value": 8 }]
+        },
+        {
+          "gid": 6,
+          "x": 16,
+          "y": 32,
+          "width": 16,
+          "height": 16,
+          "name": "回復_测试",
+          "properties": [{ "name": "object_type", "value": 9 }]
+        },
+        {
+          "x": 96,
+          "y": 32,
+          "width": 32,
+          "height": 32,
+          "name": "测试移动区",
+          "properties": [{ "name": "object_type", "value": 13 }]
+        },
+        {
+          "gid": 7,
+          "x": 96,
+          "y": 32,
+          "width": 16,
+          "height": 16,
+          "name": "测试升降格",
+          "properties": [
+            { "name": "object_type", "value": 4 },
+            { "name": "layer", "value": 2 }
+          ]
+        },
+        {
+          "gid": 8,
+          "x": 48,
+          "y": 32,
+          "width": 16,
+          "height": 16,
+          "name": "测试壶",
+          "properties": [
+            { "name": "object_type", "value": 9 },
+            { "name": "script_id", "value": 901 }
+          ]
+        },
+        {
+          "gid": 9,
+          "x": 112,
+          "y": 32,
+          "width": 16,
+          "height": 16,
+          "name": "sc_test_event:测试入口",
+          "properties": [
+            { "name": "object_type", "value": 2 },
+            { "name": "script_id", "value": 902 },
+            { "name": "entity_id", "value": 40 }
+          ]
+        },
+        {
+          "gid": 11,
+          "x": 144,
+          "y": 32,
+          "width": 16,
+          "height": 16,
+          "name": "测试未知",
+          "properties": []
+        }
+      ]
+    }
+  ]
+}

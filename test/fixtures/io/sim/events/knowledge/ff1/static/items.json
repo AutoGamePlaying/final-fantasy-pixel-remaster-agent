@@ -1,0 +1,40 @@
+{
+  "game": "ff1",
+  "table": "items",
+  "rows": [
+    {
+      "id": 10,
+      "name": "测试药水",
+      "kind": "Item",
+      "price": 30,
+      "cures": [],
+      "restores": {
+        "hp": 100
+      }
+    },
+    {
+      "id": 44,
+      "name": "测试钥匙",
+      "kind": "Item",
+      "price": 0,
+      "cures": [],
+      "restores": null
+    },
+    {
+      "id": 50,
+      "name": "测试道具",
+      "kind": "Item",
+      "price": 0,
+      "cures": [],
+      "restores": null
+    },
+    {
+      "id": 99,
+      "name": "金币",
+      "kind": "Gil",
+      "price": 1,
+      "cures": [],
+      "restores": null
+    }
+  ]
+}

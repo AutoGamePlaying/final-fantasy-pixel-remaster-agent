@@ -1,0 +1,104 @@
+{
+  "Name": "sc_spec_linear",
+  "Segments": [{ "Label": "Main", "EntryPoint": 0, "Count": 14 }],
+  "Mnemonics": [
+    {
+      "label": "Main",
+      "mnemonic": "Nop",
+      "type": 1,
+      "comment": "",
+      "operands": { "iValues": [], "rValues": [], "sValues": [] }
+    },
+    {
+      "label": "",
+      "mnemonic": "SetFlag",
+      "type": 1,
+      "comment": "",
+      "operands": { "iValues": [10], "rValues": [], "sValues": ["ScenarioFlag1"] }
+    },
+    {
+      "label": "",
+      "mnemonic": "ResetFlag",
+      "type": 1,
+      "comment": "",
+      "operands": { "iValues": [11], "rValues": [], "sValues": ["TreasureFlag2"] }
+    },
+    {
+      "label": "",
+      "mnemonic": "Calc",
+      "type": 1,
+      "comment": "",
+      "operands": { "iValues": [3, 9], "rValues": [], "sValues": ["MapLocalVariable", "←", "imm"] }
+    },
+    {
+      "label": "",
+      "mnemonic": "GetItem",
+      "type": 1,
+      "comment": "",
+      "operands": { "iValues": [70, 2], "rValues": [], "sValues": [] }
+    },
+    {
+      "label": "",
+      "mnemonic": "RemoveItem",
+      "type": 1,
+      "comment": "",
+      "operands": { "iValues": [71, 1], "rValues": [], "sValues": [] }
+    },
+    {
+      "label": "",
+      "mnemonic": "SetEntities",
+      "type": 1,
+      "comment": "",
+      "operands": { "iValues": [0], "rValues": [], "sValues": ["ev_spec_gate"] }
+    },
+    {
+      "label": "",
+      "mnemonic": "Show",
+      "type": 1,
+      "comment": "",
+      "operands": { "iValues": [], "rValues": [], "sValues": [] }
+    },
+    {
+      "label": "",
+      "mnemonic": "HidePlayer",
+      "type": 1,
+      "comment": "",
+      "operands": { "iValues": [], "rValues": [], "sValues": [] }
+    },
+    {
+      "label": "",
+      "mnemonic": "SysCall",
+      "type": 1,
+      "comment": "",
+      "operands": { "iValues": [], "rValues": [], "sValues": ["ジョブ開放：試験職"] }
+    },
+    {
+      "label": "",
+      "mnemonic": "ChangeMap",
+      "type": 1,
+      "comment": "",
+      "operands": { "iValues": [880, 4], "rValues": [], "sValues": ["sc_spec_arrival"] }
+    },
+    {
+      "label": "",
+      "mnemonic": "Encount",
+      "type": 1,
+      "comment": "",
+      "operands": { "iValues": [910], "rValues": [], "sValues": ["sc_spec_battle_after"] }
+    },
+    {
+      "label": "",
+      "mnemonic": "SetTimer",
+      "type": 1,
+      "comment": "",
+      "operands": { "iValues": [1, 1], "rValues": [2.5], "sValues": ["sc_spec_timeout"] }
+    },
+    {
+      "label": "",
+      "mnemonic": "Exit",
+      "type": 1,
+      "comment": "",
+      "operands": { "iValues": [], "rValues": [], "sValues": [] }
+    }
+  ]
+}

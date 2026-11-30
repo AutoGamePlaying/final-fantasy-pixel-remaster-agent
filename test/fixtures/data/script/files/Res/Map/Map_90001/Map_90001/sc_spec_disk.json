@@ -1,0 +1,13 @@
+{
+  "Name": "sc_spec_shared",
+  "Segments": [{ "Label": "Main", "EntryPoint": 0, "Count": 1 }],
+  "Mnemonics": [
+    {
+      "label": "Main",
+      "mnemonic": "Exit",
+      "type": 1,
+      "comment": "",
+      "operands": { "iValues": [], "rValues": [], "sValues": [] }
+    }
+  ]
+}

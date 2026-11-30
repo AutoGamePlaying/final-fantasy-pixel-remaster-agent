@@ -1,0 +1,41 @@
+{
+  "Name": "sc_e_door_switch",
+  "Segments": [
+    { "Label": "Main", "EntryPoint": 0, "Count": 5 },
+    { "Label": "Door", "EntryPoint": 5, "Count": 3 },
+    { "Label": "Switch", "EntryPoint": 8, "Count": 3 }
+  ],
+  "ScriptLocal": ["なし"],
+  "ScriptLocalValue": [0],
+  "Mnemonics": [
+    { "label": "Main", "mnemonic": "Nop", "operands": {}, "type": 1, "comment": "" },
+    {
+      "label": "",
+      "mnemonic": "SetPuppet",
+      "operands": { "iValues": [0, 200, 5], "rValues": [], "sValues": [] },
+      "type": 1,
+      "comment": ""
+    },
+    {
+      "label": "",
+      "mnemonic": "SetPuppet",
+      "operands": { "iValues": [1, 201, 8], "rValues": [], "sValues": [] },
+      "type": 1,
+      "comment": ""
+    },
+    {
+      "label": "",
+      "mnemonic": "ExecPuppet",
+      "operands": { "iValues": [0], "rValues": [], "sValues": [] },
+      "type": 1,
+      "comment": ""
+    },
+    { "label": "", "mnemonic": "Exit", "operands": {}, "type": 1, "comment": "" },
+    { "label": "Door", "mnemonic": "Nop", "operands": {}, "type": 2, "comment": "" },
+    { "label": "", "mnemonic": "Hide", "operands": {}, "type": 2, "comment": "" },
+    { "label": "", "mnemonic": "Exit", "operands": {}, "type": 2, "comment": "" },
+    { "label": "Switch", "mnemonic": "Nop", "operands": {}, "type": 2, "comment": "" },
+    { "label": "", "mnemonic": "Hide", "operands": {}, "type": 2, "comment": "" },
+    { "label": "", "mnemonic": "Exit", "operands": {}, "type": 2, "comment": "" }
+  ]
+}

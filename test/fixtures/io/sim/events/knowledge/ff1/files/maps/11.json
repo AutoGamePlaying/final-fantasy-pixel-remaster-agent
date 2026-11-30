@@ -1,0 +1,125 @@
+{
+  "id": 11,
+  "name": "Map_EventCave",
+  "title": {
+    "ja": "テスト洞窟",
+    "en": "Test Cave",
+    "zhc": "测试洞窟"
+  },
+  "packageName": "Map_EventCave",
+  "assetName": "map_event_cave",
+  "titleKey": "TEST_EVENT_CAVE",
+  "areaId": 20,
+  "saveAvailable": true,
+  "width": 5,
+  "height": 5,
+  "chests": [],
+  "exits": [],
+  "events": [
+    {
+      "file": "ev_e_auto.json",
+      "name": "自动事件层",
+      "cell": [2, 2],
+      "rect": {
+        "x1": 2,
+        "y1": 2,
+        "x2": 2,
+        "y2": 2
+      },
+      "scriptId": null,
+      "objectType": 0,
+      "entityId": null,
+      "solid": null,
+      "encounterGroupId": null,
+      "monsterIds": null,
+      "layer": "ev_auto",
+      "condition": null,
+      "inline": false
+    },
+    {
+      "file": "ev_e_auto.json",
+      "name": "到达事件",
+      "cell": [2, 2],
+      "rect": {
+        "x1": 2,
+        "y1": 2,
+        "x2": 2,
+        "y2": 2
+      },
+      "scriptId": 1030,
+      "objectType": 2,
+      "entityId": null,
+      "solid": null,
+      "encounterGroupId": null,
+      "monsterIds": null,
+      "layer": "ev_auto",
+      "condition": null,
+      "inline": false
+    },
+    {
+      "file": "ev_e_bed.json",
+      "name": "测试旅社床",
+      "cell": [1, 1],
+      "rect": {
+        "x1": 1,
+        "y1": 1,
+        "x2": 1,
+        "y2": 1
+      },
+      "scriptId": 1041,
+      "objectType": 5,
+      "entityId": 60,
+      "solid": true,
+      "acceptActionDirection": 4,
+      "encounterGroupId": null,
+      "monsterIds": null,
+      "layer": null,
+      "condition": null,
+      "inline": false
+    }
+  ],
+  "jumps": [],
+  "npcs": [],
+  "hiddenItems": [],
+  "hiddenItemSkipped": 0,
+  "savePoints": [],
+  "restorePoints": [
+    {
+      "cell": [1, 1],
+      "name": "测试旅社床",
+      "objectType": 5,
+      "acceptActionDirection": 4
+    },
+    {
+      "cell": [3, 1],
+      "name": "装饰床头",
+      "objectType": 10,
+      "acceptActionDirection": 15
+    }
+  ],
+  "moveAreas": [],
+  "collision": [
+    {
+      "name": "GroundCollision",
+      "width": 5,
+      "height": 5,
+      "rows": ["00000", "00000", "00000", "00000", "00000"]
+    }
+  ],
+  "damage": [],
+  "hiddenPassages": [],
+  "toLayers": [],
+  "unresolved": [],
+  "worldExits": [],
+  "points": [
+    {
+      "cell": [2, 2],
+      "id": 7,
+      "point": 7,
+      "name": "洞窟落点"
+    }
+  ],
+  "requiredStepsMin": 100,
+  "requiredStepsMax": 150,
+  "subtractSteps": 5
+}

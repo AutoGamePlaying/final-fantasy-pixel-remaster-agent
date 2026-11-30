@@ -1,0 +1,57 @@
+{
+  "fetched": "2026-11-22",
+  "sources": {
+    "walkthrough": "https://example.test/walkthrough",
+    "bestiary": "https://example.test/bestiary",
+    "missables": "https://example.test/missables",
+    "ludo": "https://example.test/ludo"
+  },
+  "walkthrough": [
+    {
+      "title": "Test Town",
+      "text": "Rest at the inn.\nA Moss Pup watches the road."
+    }
+  ],
+  "missables": [
+    {
+      "title": "Test Cave Missables",
+      "text": "Take the Test Herb before the cave closes."
+    }
+  ],
+  "bestiary": {
+    "1": "Moss Pup",
+    "2": "Cave Wisp"
+  },
+  "ludo": [
+    {
+      "slug": "test-village",
+      "title": "Test Village",
+      "url": "https://example.test/ludo/test-village",
+      "summary": "A quiet village built only for parser tests.",
+      "prerequisites": [],
+      "steps": [],
+      "tips": [],
+      "monsters": [
+        {
+          "book": 1,
+          "name": "Moss Pup",
+          "area": "Test Cavern",
+          "level": 3,
+          "hp": 24,
+          "weak": ["Fire"],
+          "absorb": [],
+          "immune": [],
+          "steal": "Test Herb",
+          "drop": "Soft Stone",
+          "blue": "",
+          "notes": "",
+          "row": "001 Moss Pup (Level 3, HP 24)"
+        }
+      ],
+      "bosses": {},
+      "items": {},
+      "previous": "",
+      "next": "Test Tower"
+    }
+  ]
+}

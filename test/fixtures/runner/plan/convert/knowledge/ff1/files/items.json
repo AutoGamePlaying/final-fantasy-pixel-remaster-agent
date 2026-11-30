@@ -1,0 +1,38 @@
+{
+  "10": {
+    "id": 10,
+    "kind": "item",
+    "typeId": 1,
+    "typeValue": 1,
+    "nameKey": "MSG_TEST_ITEM_10",
+    "names": {
+      "ja": "テストポーション",
+      "en": "Test Potion",
+      "zhc": "测试药水"
+    }
+  },
+  "20": {
+    "id": 20,
+    "kind": "weapon",
+    "typeId": 2,
+    "typeValue": 1,
+    "nameKey": "MSG_TEST_ITEM_20",
+    "names": {
+      "ja": "テストソード",
+      "en": "Test Sword",
+      "zhc": "测试剑"
+    }
+  },
+  "30": {
+    "id": 30,
+    "kind": "magic",
+    "typeId": 4,
+    "typeValue": 1,
+    "nameKey": "MSG_TEST_MAGIC_30",
+    "names": {
+      "ja": "テストスパーク",
+      "en": "Test Spark",
+      "zhc": "测试闪光"
+    }
+  }
+}

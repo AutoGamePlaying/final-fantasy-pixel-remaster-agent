@@ -1,0 +1,327 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { buildChapterFacts } from "../../../src/planner/facts/build.ts";
+import { chapterFactsText } from "../../../src/planner/facts/text.ts";
+import type { GameProfile } from "../../../src/skills/index.ts";
+import { validateSegmentPlan } from "../../../src/runner/plan/validate.ts";
+import type { PlanStation } from "../../../src/runner/plan/types.ts";
+import {
+  syntheticAliases,
+  syntheticData,
+  syntheticGuide,
+  syntheticMessages,
+  syntheticNodes,
+  syntheticRange,
+} from "../../fixtures/planner/facts/synthetic.ts";
+
+function build(openedTreasureFlags?: ReadonlySet<number>, profile?: GameProfile) {
+  return buildChapterFacts({
+    game: "ff5",
+    range: syntheticRange,
+    data: syntheticData,
+    guide: syntheticGuide,
+    aliases: syntheticAliases,
+    nodes: syntheticNodes,
+    messages: syntheticMessages,
+    ...(openedTreasureFlags === undefined ? {} : { openedTreasureFlags }),
+    ...(profile === undefined ? {} : { profile }),
+  });
+}
+
+const syntheticProfile: GameProfile = {
+  key: "ff5",
+  achievements: [],
+  oneTimePlaces: [{ area: 3, until: "离开测试洞窟前" }],
+  bestiaryMissables: [{ numbers: [3], areas: [3], until: "离开测试洞窟前" }],
+  areaGoals: [],
+  elements: {},
+};
+
+void test("事实单只列非隐藏宝箱和全部隐藏道具，已开状态由调用方传入", () => {
+  const facts = build(new Set([1]));
+  const town = facts.maps.find((map) => map.reference.mapId === 10);
+  assert.ok(town);
+  assert.deepEqual(
+    town.chests.map((chest) => chest.reference.flagId),
+    [1],
+  );
+  const firstChest = town.chests[0];
+  assert.ok(firstChest);
+  assert.equal(firstChest.opened, true);
+  assert.equal(firstChest.contentName, "恢复药");
+  assert.deepEqual(
+    town.hiddenItems.map((item) => item.reference),
+    [
+      { kind: "hiddenItem", mapId: 10, flagId: 2 },
+      { kind: "hiddenItem", mapId: 10, cell: [6, 6] },
+    ],
+  );
+  assert.equal(town.hiddenItems[0]?.opened, false);
+  assert.equal(town.hiddenItems[1]?.opened, null);
+});
+
+void test("商店用店员所在图定位，旅店标记和商品价格来自数据", () => {
+  const inn = build().maps.find((map) => map.reference.mapId === 11);
+  assert.ok(inn);
+  assert.equal(inn.shops.length, 1);
+  const shop = inn.shops[0];
+  assert.ok(shop);
+  assert.deepEqual(shop.reference, { kind: "shop", shopId: 500 });
+  assert.equal(shop.kind, "旅店");
+  assert.equal(shop.inn, true);
+  assert.deepEqual(shop.clerks, [
+    {
+      mapId: 11,
+      cell: [7, 6],
+      name: "店主",
+      reference: { kind: "npc", mapId: 11, file: "entity_default.json", entityId: 2 },
+    },
+  ]);
+  assert.deepEqual(shop.products, [
+    { itemId: 1, name: "恢复药", price: 30 },
+    { itemId: null, name: "住宿", price: 20 },
+  ]);
+});
+
+void test("存档点、回复点、首领和怪物带 v2 编号或图鉴号", () => {
+  const facts = build();
+  const sanctum = facts.maps.find((map) => map.reference.mapId === 14);
+  assert.ok(sanctum);
+  assert.deepEqual(sanctum.savePoints[0]?.reference, {
+    kind: "savePoint",
+    mapId: 14,
+    cell: [3, 4],
+  });
+  const cave = facts.maps.find((map) => map.reference.mapId === 13);
+  assert.ok(cave);
+  assert.deepEqual(cave.restorePoints[0]?.reference, {
+    kind: "restorePoint",
+    mapId: 13,
+    cell: [6, 6],
+  });
+
+  assert.deepEqual(
+    facts.bosses.map((boss) => boss.reference),
+    [{ kind: "boss", groupId: 900 }],
+  );
+  assert.deepEqual(facts.bosses[0]?.monsterNames, ["测试首领"]);
+  const bossFact = facts.bosses[0];
+  assert.ok(bossFact);
+  assert.deepEqual(bossFact.nearbySavePoints, [
+    {
+      reference: { kind: "savePoint", mapId: 13, cell: [4, 4] },
+      name: "洞窟存档点",
+    },
+  ]);
+  const bat = facts.monsters.find((monster) => monster.bookId === 3);
+  assert.ok(bat);
+  assert.deepEqual(bat.blueMagic, { names: ["Test Spark"], source: "guide" });
+  assert.equal(bat.missable, null);
+  const glow = facts.monsters.find((monster) => monster.bookId === 4);
+  assert.deepEqual(glow?.blueMagic, { names: ["测试闪光"], source: "data" });
+});
+
+void test("地图区域 id 相同的 area 遇敌行不列进事实单，世界地图按格号列出遇敌区", () => {
+  const facts = build();
+  assert.ok(facts.maps.some((map) => map.reference.mapId === 1));
+  // The cave map's own rows (groups 701/900) stay; the area row (group 700, sea monster 103)
+  // shares the cave's map area id 3 and must not be joined by it.
+  assert.ok(facts.monsters.some((monster) => monster.monsterId === 100));
+  assert.ok(facts.monsters.some((monster) => monster.monsterId === 101));
+  assert.equal(
+    facts.monsters.some((monster) => monster.monsterId === 103),
+    false,
+  );
+  assert.equal(
+    facts.monsters.some((monster) => monster.groupIds.includes(700)),
+    false,
+  );
+  const bat = facts.monsters.find((monster) => monster.monsterId === 100);
+  assert.deepEqual(bat?.worldEncounters, [
+    { mapId: 1, areaId: 990, gridNumber: 900, foot: 2, cell: [0, 0] },
+  ]);
+  assert.equal(
+    facts.notes.some((note) => note.includes("世界地图的遇敌区未知")),
+    false,
+  );
+});
+
+void test("档案里的会错过图鉴规则和一次性宝箱地点填进事实单", () => {
+  const facts = build(undefined, syntheticProfile);
+  const bat = facts.monsters.find((monster) => monster.bookId === 3);
+  assert.equal(bat?.missable, true);
+  const glow = facts.monsters.find((monster) => monster.bookId === 4);
+  assert.equal(glow?.missable, false);
+  const town = facts.maps.find((map) => map.reference.mapId === 10);
+  assert.equal(town?.chests[0]?.missable, false);
+  const cave = facts.maps.find((map) => map.reference.mapId === 13);
+  assert.equal(cave?.chests[0]?.missable, true);
+});
+
+void test("没有档案时会不会错过写未知", () => {
+  const facts = build();
+  assert.equal(
+    facts.monsters.every((monster) => monster.missable === null),
+    true,
+  );
+  assert.equal(
+    facts.maps.every((map) => map.chests.every((chest) => chest.missable === null)),
+    true,
+  );
+});
+
+void test("剧情事件按旗标先后排列，并带前置和效果", () => {
+  const facts = build();
+  assert.deepEqual(
+    facts.story.map((event) => event.flags[0]?.index),
+    [5, 6, 12],
+  );
+  assert.equal(facts.story[0]?.reference?.kind, "event");
+  assert.deepEqual(
+    facts.story.map((event) => event.trigger),
+    ["unknown", "unknown", "unknown"],
+  );
+  assert.ok(facts.story[1]?.effects.includes("首领战 组900"));
+  assert.equal(facts.story[1]?.prerequisites.length, 1);
+  assert.deepEqual(
+    facts.completionCandidates.map((event) => event.reference),
+    facts.story
+      .filter((event) => event.reference?.kind === "event")
+      .map((event) => event.reference),
+  );
+  assert.equal(facts.completionCandidates.at(-1)?.eventName, "打开水晶");
+  assert.ok(facts.completionCandidates.at(-1)?.prerequisites);
+});
+
+void test("不写主线旗标的踩格选项事件也带引用、触发方式和问题", () => {
+  const facts = build();
+  assert.deepEqual(facts.choices, [
+    {
+      reference: { kind: "event", mapId: 10, file: "entity_default.json", entityId: 9 },
+      mapId: 10,
+      eventName: "测试离开",
+      trigger: "step",
+      questionKey: "TEST_LEAVE",
+      question: "要离开测试镇吗？",
+    },
+  ]);
+  assert.equal(
+    facts.story.some((event) => event.eventName === "测试离开"),
+    false,
+  );
+});
+
+void test("事实单里的引用键能通过 runner/plan 的结构校验", () => {
+  const facts = build(new Set([1]));
+  const town = facts.maps.find((map) => map.reference.mapId === 10);
+  const inn = facts.maps.find((map) => map.reference.mapId === 11);
+  const cave = facts.maps.find((map) => map.reference.mapId === 13);
+  const sanctum = facts.maps.find((map) => map.reference.mapId === 14);
+  assert.ok(town && inn && cave && sanctum && facts.bosses[0] && facts.story[0]?.reference);
+  const targets = [
+    facts.maps[0]?.reference,
+    town.chests[0]?.reference,
+    town.hiddenItems[0]?.reference,
+    town.hiddenItems[1]?.reference,
+    inn.shops[0]?.reference,
+    cave.restorePoints[0]?.reference,
+    sanctum.savePoints[0]?.reference,
+    facts.bosses[0].reference,
+    facts.story[0].reference,
+  ];
+  const actions = ["move", "open", "open", "open", "buy", "heal", "save", "boss", "story"] as const;
+  const stations: PlanStation[] = targets.flatMap((target, index) => {
+    if (target === undefined) return [];
+    const action = actions[index] ?? "talk";
+    return [
+      {
+        index,
+        target,
+        do: action,
+        ...(action === "buy" ? { items: [{ item: "恢复药", count: 1 }] } : {}),
+      },
+    ];
+  });
+  const result = validateSegmentPlan(
+    {
+      version: 2,
+      index: 0,
+      section: "测试",
+      goal: "走完测试章",
+      prep: { jobs: [], equip: "keep", buy: [], rows: [] },
+      stations,
+      battle: [],
+      bosses: [],
+      turnBack: [],
+    },
+    0,
+  );
+  assert.deepEqual(result.problems, []);
+});
+
+void test("攻略缺失时事实单照样生成，只是没有攻略补充", () => {
+  const facts = buildChapterFacts({
+    game: "ff5",
+    range: syntheticRange,
+    data: syntheticData,
+    guide: null,
+    aliases: {},
+    nodes: syntheticNodes,
+    flagRange: { start: 1, endExclusive: 20 },
+  });
+  assert.equal(facts.guideAvailable, false);
+  assert.deepEqual(
+    facts.maps.map((map) => map.reference.mapId),
+    [1, 13, 14],
+  );
+  assert.deepEqual(
+    facts.bosses.map((boss) => boss.guideNote),
+    [null],
+  );
+  assert.ok(facts.notes.some((note) => note.includes("攻略缓存缺失")));
+});
+
+void test("机关门事实带唯一开关事件引用并出现在文本里", () => {
+  const maps = syntheticData.maps.map((map) =>
+    map.id === 10
+      ? {
+          ...map,
+          doors: [
+            {
+              door: { entityId: 60, cell: [2, 2] as const, name: "测试门碰撞" },
+              switch: {
+                entityId: 9,
+                file: "entity_default.json",
+                cell: [1, 1] as const,
+                name: "测试离开",
+              },
+              scriptId: 9,
+              scriptName: "sc_test_door",
+              self: false,
+            },
+          ],
+        }
+      : map,
+  );
+  const facts = buildChapterFacts({
+    game: "ff5",
+    range: syntheticRange,
+    data: { ...syntheticData, maps },
+    guide: syntheticGuide,
+    aliases: syntheticAliases,
+    nodes: syntheticNodes,
+    messages: syntheticMessages,
+  });
+  const town = facts.maps.find((map) => map.reference.mapId === 10);
+  assert.deepEqual(town?.doors, [
+    {
+      door: { entityId: 60, cell: [2, 2], name: "测试门碰撞" },
+      switch: { kind: "event", mapId: 10, file: "entity_default.json", entityId: 9 },
+      switchName: "测试离开",
+      switchCell: [1, 1],
+      scripts: ["sc_test_door"],
+      self: false,
+    },
+  ]);
+  assert.match(chapterFactsText(facts), /机关门 \(2,2\)「测试门碰撞」/);
+});

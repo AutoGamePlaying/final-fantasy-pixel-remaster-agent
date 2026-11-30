@@ -1,0 +1,78 @@
+{
+  "Name": "sc_e_door",
+  "Segments": [
+    {
+      "Label": "Main",
+      "EntryPoint": 0,
+      "Count": 6
+    }
+  ],
+  "Mnemonics": [
+    {
+      "label": "",
+      "mnemonic": "SetFlag",
+      "type": 1,
+      "comment": "",
+      "operands": {
+        "iValues": [24],
+        "rValues": [],
+        "sValues": ["ScenarioFlag1"]
+      }
+    },
+    {
+      "label": "",
+      "mnemonic": "RemoveItem",
+      "type": 1,
+      "comment": "",
+      "operands": {
+        "iValues": [44, 1],
+        "rValues": [],
+        "sValues": []
+      }
+    },
+    {
+      "label": "",
+      "mnemonic": "SysCall",
+      "type": 1,
+      "comment": "",
+      "operands": {
+        "iValues": [],
+        "rValues": [],
+        "sValues": ["乗り物に乗る：船"]
+      }
+    },
+    {
+      "label": "",
+      "mnemonic": "SetEntities",
+      "type": 1,
+      "comment": "",
+      "operands": {
+        "iValues": [],
+        "rValues": [],
+        "sValues": ["ev_lobster"]
+      }
+    },
+    {
+      "label": "",
+      "mnemonic": "EncountBoss",
+      "type": 1,
+      "comment": "",
+      "operands": {
+        "iValues": [441],
+        "rValues": [],
+        "sValues": ["sc_e_door_after"]
+      }
+    },
+    {
+      "label": "",
+      "mnemonic": "Exit",
+      "type": 1,
+      "comment": "",
+      "operands": {
+        "iValues": [],
+        "rValues": [],
+        "sValues": []
+      }
+    }
+  ]
+}

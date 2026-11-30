@@ -1,0 +1,84 @@
+{
+  "id": 13,
+  "name": "Map_DoorTest",
+  "title": { "ja": "テスト扉", "en": "Test Door", "zhc": "测试门" },
+  "packageName": "Map_DoorTest",
+  "assetName": "map_door_test",
+  "titleKey": "TEST_DOOR",
+  "areaId": 13,
+  "saveAvailable": true,
+  "width": 5,
+  "height": 4,
+  "chests": [],
+  "exits": [{ "cell": [3, 2], "name": "测试出口", "toMap": 10, "toPoint": 1, "kind": "goto" }],
+  "events": [
+    {
+      "file": "entity_default.json",
+      "name": "测试门开关",
+      "cell": [1, 1],
+      "rect": { "x1": 1, "y1": 1, "x2": 1, "y2": 1 },
+      "scriptId": 3001,
+      "objectType": 5,
+      "entityId": 201,
+      "encounterGroupId": null,
+      "monsterIds": null,
+      "layer": "entity_default",
+      "condition": null,
+      "inline": false,
+      "solid": true
+    }
+  ],
+  "jumps": [],
+  "npcs": [],
+  "hiddenItems": [],
+  "hiddenItemSkipped": 0,
+  "savePoints": [],
+  "restorePoints": [],
+  "moveAreas": [],
+  "collision": [
+    {
+      "name": "GroundCollision",
+      "width": 5,
+      "height": 4,
+      "rows": ["11111", "10111", "10001", "11111"]
+    }
+  ],
+  "damage": [],
+  "hiddenPassages": [],
+  "toLayers": [],
+  "unresolved": [],
+  "solids": [
+    {
+      "entityId": 200,
+      "cell": [2, 2],
+      "name": "测试门碰撞",
+      "objectType": 5,
+      "scriptId": null,
+      "file": "entity_default.json",
+      "layer": "entity_default"
+    },
+    {
+      "entityId": 201,
+      "cell": [1, 1],
+      "name": "测试门开关",
+      "objectType": 5,
+      "scriptId": 3001,
+      "file": "entity_default.json",
+      "layer": "entity_default"
+    }
+  ],
+  "doors": [
+    {
+      "door": { "entityId": 200, "cell": [2, 2], "name": "测试门碰撞" },
+      "switch": {
+        "entityId": 201,
+        "file": "entity_default.json",
+        "cell": [1, 1],
+        "name": "测试门开关"
+      },
+      "scriptId": 3001,
+      "scriptName": "sc_e_door_switch",
+      "self": false
+    }
+  ]
+}

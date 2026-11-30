@@ -1,0 +1,67 @@
+{
+  "id": 12,
+  "name": "Map_ChapterRoad",
+  "title": {
+    "ja": "テストの道",
+    "en": "Test Road",
+    "zhc": "测试道路"
+  },
+  "packageName": "Map_ChapterRoad",
+  "assetName": "map_chapter_road",
+  "titleKey": "TEST_CHAPTER_ROAD",
+  "areaId": 12,
+  "saveAvailable": false,
+  "width": 7,
+  "height": 3,
+  "chests": [],
+  "exits": [
+    {
+      "cell": [2, 1],
+      "name": "回测试营地",
+      "toMap": 10,
+      "toPoint": 60,
+      "kind": "goto"
+    },
+    {
+      "cell": [5, 1],
+      "name": "去测试旅店",
+      "toMap": 13,
+      "toPoint": 7,
+      "kind": "goto"
+    }
+  ],
+  "events": [],
+  "jumps": [],
+  "hiddenItems": [],
+  "hiddenItemSkipped": 0,
+  "npcs": [],
+  "savePoints": [],
+  "restorePoints": [],
+  "moveAreas": [],
+  "collision": [
+    {
+      "name": "GroundCollision",
+      "width": 7,
+      "height": 3,
+      "rows": ["1111111", "1000001", "1111111"]
+    }
+  ],
+  "damage": [],
+  "hiddenPassages": [],
+  "toLayers": [],
+  "unresolved": [],
+  "worldExits": [],
+  "points": [
+    {
+      "id": 50,
+      "cell": [1, 1]
+    },
+    {
+      "id": 51,
+      "cell": [3, 1]
+    }
+  ],
+  "requiredStepsMin": 100,
+  "requiredStepsMax": 150,
+  "subtractSteps": 5
+}

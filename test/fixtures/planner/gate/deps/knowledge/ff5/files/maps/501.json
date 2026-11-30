@@ -1,0 +1,482 @@
+{
+  "id": 501,
+  "name": "Map_GateTown",
+  "title": {
+    "ja": "ゲートの町",
+    "en": "Gate Town",
+    "zhc": "关口镇"
+  },
+  "packageName": "Map_GateTown",
+  "assetName": "map_gate_town",
+  "titleKey": "GATE_TOWN",
+  "areaId": 51,
+  "saveAvailable": true,
+  "width": 8,
+  "height": 8,
+  "chests": [
+    {
+      "cell": [1, 1],
+      "name": "测试药水宝箱",
+      "contentId": 71,
+      "contentNum": 1,
+      "flagId": 11,
+      "hidden": false
+    },
+    {
+      "cell": [6, 1],
+      "name": "测试解毒宝箱",
+      "contentId": 72,
+      "contentNum": 1,
+      "flagId": 12,
+      "hidden": false
+    },
+    {
+      "cell": [6, 6],
+      "name": "测试以太宝箱",
+      "contentId": 73,
+      "contentNum": 1,
+      "flagId": 13,
+      "hidden": false
+    },
+    {
+      "cell": [1, 6],
+      "name": "测试凤凰尾宝箱",
+      "contentId": 74,
+      "contentNum": 1,
+      "flagId": 14,
+      "hidden": false
+    },
+    {
+      "cell": [2, 2],
+      "name": "测试解毒宝箱二",
+      "contentId": 72,
+      "contentNum": 1,
+      "flagId": 16,
+      "hidden": false
+    }
+  ],
+  "exits": [
+    {
+      "cell": [7, 3],
+      "name": "去无碰撞地图",
+      "toMap": 502,
+      "toPoint": 1,
+      "kind": "goto"
+    }
+  ],
+  "events": [
+    {
+      "file": "ev_gate.json",
+      "name": "剧情起",
+      "cell": [2, 1],
+      "rect": {
+        "x1": 2,
+        "y1": 1,
+        "x2": 2,
+        "y2": 1
+      },
+      "scriptId": 1,
+      "objectType": 5,
+      "entityId": 1,
+      "encounterGroupId": null,
+      "monsterIds": null,
+      "layer": null,
+      "condition": [],
+      "inline": false
+    },
+    {
+      "file": "ev_gate.json",
+      "name": "剧情接",
+      "cell": [3, 1],
+      "rect": {
+        "x1": 3,
+        "y1": 1,
+        "x2": 3,
+        "y2": 1
+      },
+      "scriptId": 2,
+      "objectType": 5,
+      "entityId": 2,
+      "encounterGroupId": null,
+      "monsterIds": null,
+      "layer": null,
+      "condition": [
+        {
+          "flag": "GateFlag",
+          "index": 1,
+          "value": 1
+        }
+      ],
+      "inline": false
+    },
+    {
+      "file": "ev_gate.json",
+      "name": "首领门",
+      "cell": [4, 1],
+      "rect": {
+        "x1": 4,
+        "y1": 1,
+        "x2": 4,
+        "y2": 1
+      },
+      "scriptId": 3,
+      "objectType": 5,
+      "entityId": 3,
+      "encounterGroupId": 901,
+      "monsterIds": [61],
+      "layer": null,
+      "condition": [],
+      "inline": false
+    },
+    {
+      "file": "ev_gate.json",
+      "name": "选项人",
+      "cell": [1, 3],
+      "rect": {
+        "x1": 1,
+        "y1": 3,
+        "x2": 1,
+        "y2": 3
+      },
+      "scriptId": 4,
+      "objectType": 5,
+      "entityId": 4,
+      "encounterGroupId": null,
+      "monsterIds": null,
+      "layer": null,
+      "condition": [],
+      "inline": false
+    },
+    {
+      "file": "ev_gate.json",
+      "name": "脚本缺失",
+      "cell": [3, 3],
+      "rect": {
+        "x1": 3,
+        "y1": 3,
+        "x2": 3,
+        "y2": 3
+      },
+      "scriptId": 99,
+      "objectType": 5,
+      "entityId": 5,
+      "encounterGroupId": null,
+      "monsterIds": null,
+      "layer": null,
+      "condition": [],
+      "inline": false
+    },
+    {
+      "file": "ev_gate.json",
+      "name": "墙上首领",
+      "cell": [7, 7],
+      "rect": {
+        "x1": 7,
+        "y1": 7,
+        "x2": 7,
+        "y2": 7
+      },
+      "scriptId": 5,
+      "objectType": 5,
+      "entityId": 6,
+      "encounterGroupId": 902,
+      "monsterIds": [62],
+      "layer": null,
+      "condition": [],
+      "inline": false
+    },
+    {
+      "file": "ev_gate.json",
+      "name": "重复甲",
+      "cell": [5, 3],
+      "rect": {
+        "x1": 5,
+        "y1": 3,
+        "x2": 5,
+        "y2": 3
+      },
+      "scriptId": 1,
+      "objectType": 5,
+      "entityId": 8,
+      "encounterGroupId": null,
+      "monsterIds": null,
+      "layer": null,
+      "condition": [],
+      "inline": false
+    },
+    {
+      "file": "ev_gate.json",
+      "name": "重复乙",
+      "cell": [5, 3],
+      "rect": {
+        "x1": 5,
+        "y1": 3,
+        "x2": 5,
+        "y2": 3
+      },
+      "scriptId": 2,
+      "objectType": 5,
+      "entityId": 8,
+      "encounterGroupId": null,
+      "monsterIds": null,
+      "layer": null,
+      "condition": [],
+      "inline": false
+    },
+    {
+      "file": "ev_gate.json",
+      "name": "实心首领",
+      "cell": [6, 1],
+      "rect": {
+        "x1": 6,
+        "y1": 1,
+        "x2": 6,
+        "y2": 1
+      },
+      "scriptId": 6,
+      "objectType": 5,
+      "entityId": 7,
+      "encounterGroupId": 904,
+      "monsterIds": [62],
+      "layer": null,
+      "condition": [],
+      "inline": false
+    },
+    {
+      "file": "ev_gate.json",
+      "name": "实心剧情",
+      "cell": [6, 1],
+      "rect": {
+        "x1": 6,
+        "y1": 1,
+        "x2": 6,
+        "y2": 1
+      },
+      "scriptId": 2,
+      "objectType": 5,
+      "entityId": 9,
+      "encounterGroupId": null,
+      "monsterIds": null,
+      "layer": null,
+      "condition": [],
+      "inline": false
+    },
+    {
+      "file": "ev_gate.json",
+      "cell": [0, 0],
+      "rect": {
+        "x1": 0,
+        "y1": 0,
+        "x2": 0,
+        "y2": 0
+      },
+      "encounterGroupId": null,
+      "monsterIds": null,
+      "layer": null,
+      "condition": [],
+      "inline": false,
+      "name": "踩踏事件",
+      "scriptId": 71,
+      "objectType": 2,
+      "entityId": 11
+    },
+    {
+      "file": "ev_gate.json",
+      "cell": [7, 7],
+      "rect": {
+        "x1": 7,
+        "y1": 7,
+        "x2": 7,
+        "y2": 7
+      },
+      "encounterGroupId": null,
+      "monsterIds": null,
+      "layer": null,
+      "condition": [],
+      "inline": false,
+      "name": "踩踏墙上",
+      "scriptId": 72,
+      "objectType": 2,
+      "entityId": 12
+    },
+    {
+      "file": "ev_gate.json",
+      "cell": [7, 7],
+      "rect": {
+        "x1": 7,
+        "y1": 7,
+        "x2": 7,
+        "y2": 7
+      },
+      "encounterGroupId": null,
+      "monsterIds": null,
+      "layer": null,
+      "condition": [],
+      "inline": false,
+      "name": "自动层",
+      "scriptId": null,
+      "objectType": 0,
+      "entityId": 13
+    },
+    {
+      "file": "ev_gate.json",
+      "cell": [6, 3],
+      "rect": {
+        "x1": 6,
+        "y1": 3,
+        "x2": 6,
+        "y2": 3
+      },
+      "encounterGroupId": null,
+      "monsterIds": null,
+      "layer": "ev_gate",
+      "condition": [],
+      "inline": false,
+      "name": "预跑剧情",
+      "scriptId": 7,
+      "objectType": 5,
+      "entityId": 15
+    },
+    {
+      "file": "ev_gate.json",
+      "cell": [7, 7],
+      "rect": {
+        "x1": 7,
+        "y1": 7,
+        "x2": 7,
+        "y2": 7
+      },
+      "encounterGroupId": null,
+      "monsterIds": null,
+      "layer": null,
+      "condition": [],
+      "inline": false,
+      "name": "未知触发",
+      "scriptId": null,
+      "objectType": 99,
+      "entityId": 14
+    }
+  ],
+  "jumps": [],
+  "npcs": [
+    {
+      "cell": [2, 3],
+      "name": "测试店员",
+      "objectType": 17,
+      "file": "entity_default.json",
+      "entityId": 35,
+      "messageKey": "MSG_GATE_CLERK",
+      "scriptId": null,
+      "shopId": 601
+    },
+    {
+      "cell": [1, 4],
+      "name": "测试选项人",
+      "objectType": 6,
+      "file": "entity_default.json",
+      "entityId": 20,
+      "messageKey": null,
+      "scriptId": 4,
+      "shopId": null
+    },
+    {
+      "cell": [4, 4],
+      "name": "重复路人甲",
+      "objectType": 6,
+      "file": "entity_default.json",
+      "entityId": 40,
+      "messageKey": null,
+      "scriptId": null,
+      "shopId": null
+    },
+    {
+      "cell": [5, 4],
+      "name": "重复路人乙",
+      "objectType": 6,
+      "file": "entity_default.json",
+      "entityId": 40,
+      "messageKey": null,
+      "scriptId": null,
+      "shopId": null
+    },
+    {
+      "cell": [7, 7],
+      "name": "够不到的店员",
+      "objectType": 17,
+      "file": "entity_default.json",
+      "entityId": 36,
+      "messageKey": null,
+      "scriptId": null,
+      "shopId": 603
+    }
+  ],
+  "hiddenItems": [
+    {
+      "cell": [2, 2],
+      "contentId": 75,
+      "contentNum": 1,
+      "flagId": 15,
+      "script": null
+    },
+    {
+      "cell": [4, 4],
+      "contentId": 76,
+      "contentNum": 1,
+      "flagId": null,
+      "script": "sc_hidden_a"
+    },
+    {
+      "cell": [4, 4],
+      "contentId": 77,
+      "contentNum": 1,
+      "flagId": null,
+      "script": "sc_hidden_b"
+    }
+  ],
+  "hiddenItemSkipped": [],
+  "savePoints": [
+    {
+      "cell": [0, 0],
+      "name": "测试存档点",
+      "objectType": 14
+    },
+    {
+      "cell": [7, 7],
+      "name": "墙里的存档点",
+      "objectType": 14
+    }
+  ],
+  "restorePoints": [
+    {
+      "cell": [0, 1],
+      "name": "测试回复点",
+      "objectType": 15
+    }
+  ],
+  "moveAreas": [],
+  "collision": [
+    {
+      "name": "GroundCollision",
+      "width": 8,
+      "height": 8,
+      "rows": [
+        "00000000",
+        "00000010",
+        "00000000",
+        "00000000",
+        "00000000",
+        "00000111",
+        "00000111",
+        "00000111"
+      ]
+    }
+  ],
+  "damage": [],
+  "hiddenPassages": [],
+  "toLayers": [],
+  "unresolved": [],
+  "worldExits": [],
+  "requiredStepsMin": 100,
+  "requiredStepsMax": 150,
+  "subtractSteps": 5
+}

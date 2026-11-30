@@ -1,0 +1,15 @@
+{
+  "map": [
+    {
+      "name": "Map_10090",
+      "entity": [],
+      "script": [
+        {
+          "name": "sc_test_world_entry",
+          "inline": "eyJNbmVtb25pY3MiOlt7Im1uZW1vbmljIjoiQ2hhbmdlTWFwIiwib3BlcmFuZHMiOnsiaVZhbHVlcyI6WzIyLDldfX1dfQ=="
+        }
+      ],
+      "encount": "Map_10090/encount_grid"
+    }
+  ]
+}

@@ -1,0 +1,106 @@
+{
+  "key": "ff5",
+  "hiddenItemAchievement": "hidden_2",
+  "achievements": [
+    {
+      "api": "all_achievement",
+      "name": "测试全成就",
+      "description": "拿到了全部测试成就。",
+      "hidden": false
+    },
+    {
+      "api": "scenario_1",
+      "name": "测试的第一步",
+      "description": "踏出了测试的第一步。",
+      "hidden": true
+    },
+    {
+      "api": "scenario_2",
+      "name": "测试的第二步",
+      "description": "踏出了测试的第二步。",
+      "hidden": true
+    },
+    {
+      "api": "chest_2",
+      "name": "测试开箱者",
+      "description": "打开了两个测试宝箱。",
+      "hidden": false
+    },
+    {
+      "api": "chest_5",
+      "name": "测试收藏家",
+      "description": "打开了五个测试宝箱。",
+      "hidden": false
+    },
+    {
+      "api": "picture_2",
+      "name": "测试图鉴",
+      "description": "登记了两个测试魔物。",
+      "hidden": false
+    },
+    {
+      "api": "kill_50",
+      "name": "测试猎人",
+      "description": "打倒了五十只测试魔物。",
+      "hidden": false
+    },
+    {
+      "api": "level_10",
+      "name": "测试队伍",
+      "description": "全队达到十级。",
+      "hidden": false
+    },
+    {
+      "api": "job_1",
+      "name": "测试职业",
+      "description": "精通一个测试职业。",
+      "hidden": false
+    },
+    {
+      "api": "sealed_3",
+      "name": "测试封印武器",
+      "description": "取得三把测试封印武器。",
+      "hidden": true
+    },
+    {
+      "api": "hidden_2",
+      "name": "测试隐藏道具",
+      "description": "取得两个测试隐藏道具。",
+      "hidden": false
+    },
+    {
+      "api": "total_gil_100",
+      "name": "测试积蓄",
+      "description": "累计获得一百金币。",
+      "hidden": false
+    }
+  ],
+  "oneTimePlaces": [
+    { "area": 71, "until": "打倒测试塔首领前", "past": "scenario_1" },
+    { "area": 24, "until": "测试城逃脱结束前", "past": "scenario_2" }
+  ],
+  "bestiaryMissables": [
+    {
+      "numbers": [28],
+      "areas": [71],
+      "until": "打倒测试塔首领前",
+      "past": "scenario_1"
+    },
+    {
+      "numbers": [64],
+      "areas": [34, 74],
+      "until": "打倒测试遗迹首领前"
+    }
+  ],
+  "areaGoals": [{ "api": "sealed_3", "area": 55, "kind": "hidden" }],
+  "elements": {
+    "1": "甲",
+    "2": "乙",
+    "3": "丙",
+    "4": "丁",
+    "5": "戊",
+    "6": "己",
+    "7": "庚",
+    "8": "辛"
+  }
+}

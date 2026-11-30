@@ -1,0 +1,20 @@
+{
+  "game": "ff5",
+  "table": "magic",
+  "rows": [
+    {
+      "id": 900,
+      "name": "测试青魔法",
+      "school": "Blue",
+      "mp": 5,
+      "cures": []
+    },
+    {
+      "id": 901,
+      "name": "测试白风",
+      "school": "Blue",
+      "mp": 8,
+      "cures": []
+    }
+  ]
+}

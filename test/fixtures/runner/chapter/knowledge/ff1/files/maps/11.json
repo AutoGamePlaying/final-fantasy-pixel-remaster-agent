@@ -1,0 +1,48 @@
+{
+  "id": 11,
+  "name": "Map_ChapterBoss",
+  "title": {
+    "ja": "テストのボス部屋",
+    "en": "Test Boss Room",
+    "zhc": "测试首领房"
+  },
+  "packageName": "Map_ChapterBoss",
+  "assetName": "map_chapter_boss",
+  "titleKey": "TEST_CHAPTER_BOSS",
+  "areaId": 11,
+  "saveAvailable": false,
+  "width": 4,
+  "height": 3,
+  "chests": [],
+  "exits": [],
+  "events": [],
+  "jumps": [],
+  "hiddenItems": [],
+  "hiddenItemSkipped": 0,
+  "npcs": [],
+  "savePoints": [],
+  "restorePoints": [],
+  "moveAreas": [],
+  "collision": [
+    {
+      "name": "GroundCollision",
+      "width": 4,
+      "height": 3,
+      "rows": ["1111", "1001", "1111"]
+    }
+  ],
+  "damage": [],
+  "hiddenPassages": [],
+  "toLayers": [],
+  "unresolved": [],
+  "worldExits": [],
+  "points": [
+    {
+      "id": 11,
+      "cell": [1, 1]
+    }
+  ],
+  "requiredStepsMin": 100,
+  "requiredStepsMax": 150,
+  "subtractSteps": 5
+}

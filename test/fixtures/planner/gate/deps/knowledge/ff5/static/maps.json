@@ -1,0 +1,20 @@
+{
+  "game": "ff5",
+  "table": "maps",
+  "rows": [
+    {
+      "id": 501,
+      "name": "Map_GateTown",
+      "areaId": 51,
+      "areaName": "关口镇",
+      "areaType": "0"
+    },
+    {
+      "id": 502,
+      "name": "Map_GateNoData",
+      "areaId": 52,
+      "areaName": "关口洞窟",
+      "areaType": "1"
+    }
+  ]
+}

@@ -1,0 +1,34 @@
+{
+  "game": "ff1",
+  "table": "maps",
+  "rows": [
+    {
+      "id": 10,
+      "name": "Map_ChapterCamp",
+      "areaId": 10,
+      "areaName": "测试营地",
+      "areaType": "1"
+    },
+    {
+      "id": 11,
+      "name": "Map_ChapterBoss",
+      "areaId": 11,
+      "areaName": "测试首领房",
+      "areaType": "1"
+    },
+    {
+      "id": 12,
+      "name": "Map_ChapterRoad",
+      "areaId": 12,
+      "areaName": "测试道路",
+      "areaType": "1"
+    },
+    {
+      "id": 13,
+      "name": "Map_ChapterInn",
+      "areaId": 13,
+      "areaName": "测试旅店",
+      "areaType": "1"
+    }
+  ]
+}

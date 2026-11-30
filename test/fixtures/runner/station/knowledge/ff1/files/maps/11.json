@@ -1,0 +1,79 @@
+{
+  "id": 11,
+  "name": "Map_StationBoss",
+  "title": {
+    "ja": "テストのボス部屋",
+    "en": "Test Boss Room",
+    "zhc": "测试首领房"
+  },
+  "packageName": "Map_StationBoss",
+  "assetName": "map_station_boss",
+  "titleKey": "TEST_STATION_BOSS",
+  "areaId": 11,
+  "saveAvailable": false,
+  "width": 4,
+  "height": 3,
+  "chests": [],
+  "exits": [],
+  "events": [
+    {
+      "file": "ev_boss.json",
+      "name": "测试首领触发",
+      "cell": [2, 1],
+      "rect": {
+        "x1": 2,
+        "y1": 1,
+        "x2": 2,
+        "y2": 1
+      },
+      "scriptId": 77,
+      "objectType": 2,
+      "entityId": 5,
+      "encounterGroupId": null,
+      "monsterIds": null,
+      "layer": "ev_boss",
+      "condition": [],
+      "inline": false
+    }
+  ],
+  "jumps": [],
+  "npcs": [],
+  "hiddenItems": [],
+  "hiddenItemSkipped": 0,
+  "savePoints": [
+    {
+      "cell": [1, 1],
+      "name": "首领前存档点",
+      "objectType": 14
+    },
+    {
+      "cell": [1, 2],
+      "name": "首领前下方存档点",
+      "objectType": 14
+    }
+  ],
+  "restorePoints": [],
+  "moveAreas": [],
+  "collision": [
+    {
+      "name": "GroundCollision",
+      "width": 4,
+      "height": 3,
+      "rows": ["1111", "1001", "1111"]
+    }
+  ],
+  "damage": [],
+  "hiddenPassages": [],
+  "toLayers": [],
+  "unresolved": [],
+  "worldExits": [],
+  "points": [
+    {
+      "id": 11,
+      "cell": [1, 1]
+    }
+  ],
+  "requiredStepsMin": 100,
+  "requiredStepsMax": 150,
+  "subtractSteps": 5
+}

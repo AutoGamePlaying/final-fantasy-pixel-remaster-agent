@@ -1,0 +1,73 @@
+{
+  "id": 10,
+  "name": "Map_JumpFixture",
+  "title": {
+    "ja": "テスト跳石",
+    "en": "Test Jumps",
+    "zhc": "测试跳石"
+  },
+  "packageName": "Map_JumpFixture",
+  "assetName": "map_jump_fixture",
+  "titleKey": "TEST_JUMP_FIXTURE",
+  "areaId": 10,
+  "saveAvailable": true,
+  "width": 8,
+  "height": 8,
+  "chests": [],
+  "exits": [],
+  "events": [],
+  "jumps": [
+    {
+      "cell": [3, 2],
+      "kind": "step",
+      "facing": "Up",
+      "land": [6, 6],
+      "script": "sc_jump_step"
+    },
+    {
+      "cell": [2, 2],
+      "kind": "touch",
+      "facing": "Up",
+      "land": [6, 1],
+      "script": "sc_jump_touch"
+    },
+    {
+      "cell": [5, 2],
+      "kind": "touch",
+      "facing": "Up",
+      "land": [6, 4],
+      "script": "sc_jump_condition"
+    }
+  ],
+  "npcs": [],
+  "hiddenItems": [],
+  "hiddenItemSkipped": 0,
+  "savePoints": [],
+  "restorePoints": [],
+  "moveAreas": [],
+  "collision": [
+    {
+      "name": "GroundCollision",
+      "width": 8,
+      "height": 8,
+      "rows": [
+        "00000000",
+        "00000000",
+        "00100000",
+        "00000000",
+        "00000000",
+        "00000000",
+        "00000000",
+        "00000000"
+      ]
+    }
+  ],
+  "damage": [],
+  "hiddenPassages": [],
+  "toLayers": [],
+  "unresolved": [],
+  "worldExits": [],
+  "requiredStepsMin": 100,
+  "requiredStepsMax": 150,
+  "subtractSteps": 5
+}

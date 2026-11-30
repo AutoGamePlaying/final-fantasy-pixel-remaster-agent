@@ -1,0 +1,15 @@
+node_modules/
+lib/
+build/
+.deps/
+/CLAUDE.md
+/AGENTS.md
+bridge/bin/
+bridge/obj/
+bridge/loader/bin/
+bridge/loader/obj/
+machine/machine.env
+machine/devbox.pub
+
+# Task sheets for coding agents are kept outside the repository.
+/tasks/

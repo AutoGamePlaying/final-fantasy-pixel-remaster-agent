@@ -1,0 +1,74 @@
+{
+  "id": 13,
+  "name": "Map_StationInn",
+  "title": {
+    "ja": "テストの宿",
+    "en": "Test Inn",
+    "zhc": "测试旅店"
+  },
+  "packageName": "Map_StationInn",
+  "assetName": "map_station_inn",
+  "titleKey": "TEST_STATION_INN",
+  "areaId": 13,
+  "saveAvailable": true,
+  "width": 4,
+  "height": 4,
+  "chests": [],
+  "exits": [],
+  "events": [
+    {
+      "file": "ev_restore.json",
+      "name": "测试旅店回复点事件",
+      "cell": [2, 1],
+      "rect": {
+        "x1": 2,
+        "y1": 1,
+        "x2": 2,
+        "y2": 1
+      },
+      "scriptId": null,
+      "objectType": 2,
+      "entityId": 31,
+      "encounterGroupId": null,
+      "monsterIds": null,
+      "layer": null,
+      "condition": [],
+      "inline": true
+    }
+  ],
+  "jumps": [],
+  "npcs": [],
+  "hiddenItems": [],
+  "hiddenItemSkipped": 0,
+  "savePoints": [],
+  "restorePoints": [
+    {
+      "cell": [2, 1],
+      "name": "测试旅店回复点",
+      "objectType": 2
+    }
+  ],
+  "moveAreas": [],
+  "collision": [
+    {
+      "name": "GroundCollision",
+      "width": 4,
+      "height": 4,
+      "rows": ["1111", "1001", "1001", "1111"]
+    }
+  ],
+  "damage": [],
+  "hiddenPassages": [],
+  "toLayers": [],
+  "unresolved": [],
+  "worldExits": [],
+  "points": [
+    {
+      "id": 7,
+      "cell": [1, 1]
+    }
+  ],
+  "requiredStepsMin": 100,
+  "requiredStepsMax": 150,
+  "subtractSteps": 5
+}

@@ -1,0 +1,81 @@
+{
+  "game": "ff5",
+  "table": "monsters",
+  "rows": [
+    {
+      "id": 61,
+      "name": "测试首领",
+      "bookId": 961,
+      "level": 10,
+      "hp": 500,
+      "mp": 20,
+      "weak": [],
+      "absorb": [],
+      "nullify": [],
+      "statusImmune": [],
+      "drops": [],
+      "steal": [],
+      "boss": true,
+      "scriptId": "1",
+      "moves": [
+        {
+          "abilityId": 900,
+          "name": "测试青魔法",
+          "blueMagic": true,
+          "conditions": [],
+          "rate": 100
+        }
+      ]
+    },
+    {
+      "id": 62,
+      "name": "测试强敌",
+      "bookId": 962,
+      "level": 8,
+      "hp": 300,
+      "mp": 10,
+      "weak": [],
+      "absorb": [],
+      "nullify": [],
+      "statusImmune": [],
+      "drops": [],
+      "steal": [],
+      "boss": true,
+      "scriptId": "2",
+      "moves": [
+        {
+          "abilityId": 900,
+          "name": "测试青魔法",
+          "blueMagic": true,
+          "conditions": [],
+          "rate": 50
+        }
+      ]
+    },
+    {
+      "id": 63,
+      "name": "测试杂兵",
+      "bookId": 963,
+      "level": 3,
+      "hp": 30,
+      "mp": 0,
+      "weak": [],
+      "absorb": [],
+      "nullify": [],
+      "statusImmune": [],
+      "drops": [],
+      "steal": [],
+      "boss": false,
+      "scriptId": "3",
+      "moves": [
+        {
+          "abilityId": 901,
+          "name": "测试白风",
+          "blueMagic": true,
+          "conditions": [],
+          "rate": 100
+        }
+      ]
+    }
+  ]
+}

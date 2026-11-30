@@ -1,0 +1,2 @@
+id,type_id,battle_effect_asset_id,menu_function_group_id,battle_function_group_id,process_prog,data_a,data_b,data_c
+900,505,900,100,100,HEALING_POTION,4,5,0

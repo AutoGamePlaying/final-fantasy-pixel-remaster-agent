@@ -1,0 +1,27 @@
+{
+  "Name": "sc_spec_unknown_loop",
+  "Segments": [{ "Label": "Main", "EntryPoint": 0, "Count": 3 }],
+  "Mnemonics": [
+    {
+      "label": "Main",
+      "mnemonic": "Nop",
+      "type": 1,
+      "comment": "",
+      "operands": { "iValues": [], "rValues": [], "sValues": [] }
+    },
+    {
+      "label": "Loop",
+      "mnemonic": "FutureSpin",
+      "type": 1,
+      "comment": "",
+      "operands": { "iValues": [], "rValues": [], "sValues": [] }
+    },
+    {
+      "label": "",
+      "mnemonic": "Jump",
+      "type": 1,
+      "comment": "",
+      "operands": { "iValues": [1], "rValues": [], "sValues": [] }
+    }
+  ]
+}

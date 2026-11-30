@@ -1,0 +1,44 @@
+{
+  "id": 502,
+  "name": "Map_GateNoData",
+  "title": {
+    "ja": "ゲートの洞窟",
+    "en": "Gate Cave",
+    "zhc": "关口洞窟"
+  },
+  "packageName": "Map_GateNoData",
+  "assetName": "map_gate_no_data",
+  "titleKey": "GATE_CAVE",
+  "areaId": 52,
+  "saveAvailable": false,
+  "width": 4,
+  "height": 4,
+  "chests": [
+    {
+      "cell": [1, 1],
+      "name": "无碰撞地图宝箱",
+      "contentId": 71,
+      "contentNum": 1,
+      "flagId": 21,
+      "hidden": false
+    }
+  ],
+  "exits": [],
+  "events": [],
+  "jumps": [],
+  "npcs": [],
+  "hiddenItems": [],
+  "hiddenItemSkipped": [],
+  "savePoints": [],
+  "restorePoints": [],
+  "moveAreas": [],
+  "collision": [],
+  "damage": [],
+  "hiddenPassages": [],
+  "toLayers": [],
+  "unresolved": [],
+  "worldExits": [],
+  "requiredStepsMin": 100,
+  "requiredStepsMax": 150,
+  "subtractSteps": 5
+}

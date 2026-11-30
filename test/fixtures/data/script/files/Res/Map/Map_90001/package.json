@@ -1,0 +1,18 @@
+{
+  "name": "spec-package",
+  "map": [
+    {
+      "name": "Map_90001",
+      "script": [
+        {
+          "name": "sc_spec_inline",
+          "inline": "eyJOYW1lIjoic2Nfc3BlY19pbmxpbmUiLCJTZWdtZW50cyI6W3siTGFiZWwiOiJNYWluIiwiRW50cnlQb2ludCI6MCwiQ291bnQiOjF9XSwiTW5lbW9uaWNzIjpbeyJsYWJlbCI6Ik1haW4iLCJtbmVtb25pYyI6IkV4aXQiLCJ0eXBlIjoxLCJjb21tZW50IjoiIiwib3BlcmFuZHMiOnsiaVZhbHVlcyI6W10sInJWYWx1ZXMiOltdLCJzVmFsdWVzIjpbXX19XX0="
+        },
+        {
+          "name": "sc_spec_asset_only",
+          "asset": "not-loaded"
+        }
+      ]
+    }
+  ]
+}

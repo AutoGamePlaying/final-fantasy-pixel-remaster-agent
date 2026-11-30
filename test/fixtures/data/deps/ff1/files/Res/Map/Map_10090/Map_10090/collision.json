@@ -1,0 +1,11 @@
+{
+  "layers": [
+    {
+      "name": "GroundCollision",
+      "type": "tilelayer",
+      "width": 3,
+      "height": 2,
+      "data": [0, 0, 0, 0, 0, 0]
+    }
+  ]
+}

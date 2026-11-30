@@ -1,0 +1,65 @@
+{
+  "Name": "sc_spec_calls",
+  "Segments": [
+    { "Label": "Main", "EntryPoint": 0, "Count": 4 },
+    { "Label": "Sub", "EntryPoint": 5, "Count": 3 }
+  ],
+  "Mnemonics": [
+    {
+      "label": "Main",
+      "mnemonic": "Nop",
+      "type": 1,
+      "comment": "",
+      "operands": { "iValues": [], "rValues": [], "sValues": [] }
+    },
+    {
+      "label": "",
+      "mnemonic": "Call",
+      "type": 1,
+      "comment": "",
+      "operands": { "iValues": [5], "rValues": [], "sValues": [] }
+    },
+    {
+      "label": "",
+      "mnemonic": "EncountBoss",
+      "type": 1,
+      "comment": "",
+      "operands": { "iValues": [920], "rValues": [], "sValues": ["sc_spec_after"] }
+    },
+    {
+      "label": "",
+      "mnemonic": "ChangeScript",
+      "type": 1,
+      "comment": "",
+      "operands": { "iValues": [], "rValues": [], "sValues": ["sc_spec_next"] }
+    },
+    {
+      "label": "Unused",
+      "mnemonic": "Exit",
+      "type": 1,
+      "comment": "",
+      "operands": { "iValues": [], "rValues": [], "sValues": [] }
+    },
+    {
+      "label": "Sub",
+      "mnemonic": "Nop",
+      "type": 2,
+      "comment": "",
+      "operands": { "iValues": [], "rValues": [], "sValues": [] }
+    },
+    {
+      "label": "",
+      "mnemonic": "SetFlag",
+      "type": 2,
+      "comment": "",
+      "operands": { "iValues": [12], "rValues": [], "sValues": ["ScenarioFlag2"] }
+    },
+    {
+      "label": "",
+      "mnemonic": "Return",
+      "type": 2,
+      "comment": "",
+      "operands": { "iValues": [], "rValues": [], "sValues": [] }
+    }
+  ]
+}

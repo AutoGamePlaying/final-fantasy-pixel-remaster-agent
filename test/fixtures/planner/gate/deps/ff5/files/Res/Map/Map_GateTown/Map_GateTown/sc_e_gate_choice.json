@@ -1,0 +1,111 @@
+{
+  "Name": "sc_e_gate_choice",
+  "Segments": [
+    {
+      "Label": "Main",
+      "EntryPoint": 0,
+      "Count": 9
+    }
+  ],
+  "Mnemonics": [
+    {
+      "label": "",
+      "mnemonic": "Nop",
+      "type": 1,
+      "comment": "",
+      "operands": {
+        "iValues": [],
+        "rValues": [],
+        "sValues": []
+      }
+    },
+    {
+      "label": "",
+      "mnemonic": "Select",
+      "type": 1,
+      "comment": "",
+      "operands": {
+        "iValues": [2, 0],
+        "rValues": [],
+        "sValues": []
+      }
+    },
+    {
+      "label": "",
+      "mnemonic": "Branch",
+      "type": 1,
+      "comment": "",
+      "operands": {
+        "iValues": [0, 0, 5],
+        "rValues": [],
+        "sValues": ["MessageSelection", "＝", "imm"]
+      }
+    },
+    {
+      "label": "",
+      "mnemonic": "Branch",
+      "type": 1,
+      "comment": "",
+      "operands": {
+        "iValues": [0, 1, 7],
+        "rValues": [],
+        "sValues": ["MessageSelection", "＝", "imm"]
+      }
+    },
+    {
+      "label": "",
+      "mnemonic": "Jump",
+      "type": 1,
+      "comment": "",
+      "operands": {
+        "iValues": [8],
+        "rValues": [],
+        "sValues": []
+      }
+    },
+    {
+      "label": "",
+      "mnemonic": "SysCall",
+      "type": 1,
+      "comment": "",
+      "operands": {
+        "iValues": [],
+        "rValues": [],
+        "sValues": ["ジョブ開放：仮想職"]
+      }
+    },
+    {
+      "label": "",
+      "mnemonic": "Jump",
+      "type": 1,
+      "comment": "",
+      "operands": {
+        "iValues": [8],
+        "rValues": [],
+        "sValues": []
+      }
+    },
+    {
+      "label": "",
+      "mnemonic": "SysCall",
+      "type": 1,
+      "comment": "",
+      "operands": {
+        "iValues": [],
+        "rValues": [],
+        "sValues": ["パーティ加入：仮想員"]
+      }
+    },
+    {
+      "label": "",
+      "mnemonic": "Exit",
+      "type": 1,
+      "comment": "",
+      "operands": {
+        "iValues": [],
+        "rValues": [],
+        "sValues": []
+      }
+    }
+  ]
+}

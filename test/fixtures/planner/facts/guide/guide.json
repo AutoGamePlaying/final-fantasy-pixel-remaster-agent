@@ -1,0 +1,14 @@
+{
+  "sources": { "walkthrough": "测试攻略缓存" },
+  "bestiary": { "3": "Test Bat", "4": "Test Glow", "9": "Test Chieftain" },
+  "walkthrough": [
+    { "title": "未使用", "text": "" },
+    {
+      "title": "Test Start",
+      "text": "Overworld\nTest Town\nTest Cave\n\nBESTIARY: TEST CAVE\nID\nMONSTER\nHP\nMP\nGIL\nEXP\n003\nTest Bat\n10\n0\n5\n3\nBM: Test Spark"
+    },
+    { "title": "Test Town", "text": "Test Town\nRest at the Test Inn." },
+    { "title": "Test Sanctum", "text": "Test Sanctum\nA quiet room." },
+    { "title": "Next Land", "text": "Next Land\nThis is the next chapter." }
+  ]
+}

@@ -1,0 +1,55 @@
+{
+  "game": "ff1",
+  "table": "maps",
+  "rows": [
+    {
+      "id": 10,
+      "name": "Map_StationCamp",
+      "areaId": 10,
+      "areaName": "测试营地",
+      "areaType": "1"
+    },
+    {
+      "id": 11,
+      "name": "Map_StationBoss",
+      "areaId": 11,
+      "areaName": "测试首领房",
+      "areaType": "1"
+    },
+    {
+      "id": 12,
+      "name": "Map_StationRoad",
+      "areaId": 12,
+      "areaName": "测试道路",
+      "areaType": "1"
+    },
+    {
+      "id": 13,
+      "name": "Map_StationInn",
+      "areaId": 13,
+      "areaName": "测试旅店",
+      "areaType": "1"
+    },
+    {
+      "id": 14,
+      "name": "Map_StationSplit",
+      "areaId": 14,
+      "areaName": "测试分块地图",
+      "areaType": "1"
+    },
+    {
+      "id": 15,
+      "name": "Map_StationInterruption",
+      "areaId": 15,
+      "areaName": "测试中断地图",
+      "areaType": "1"
+    },
+    {
+      "id": 16,
+      "name": "Map_StationInterruptionTarget",
+      "areaId": 16,
+      "areaName": "测试中断后地图",
+      "areaType": "1"
+    }
+  ]
+}

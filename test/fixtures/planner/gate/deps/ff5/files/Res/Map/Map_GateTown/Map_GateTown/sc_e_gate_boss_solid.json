@@ -1,0 +1,34 @@
+{
+  "Name": "sc_e_gate_boss_solid",
+  "Segments": [
+    {
+      "Label": "Main",
+      "EntryPoint": 0,
+      "Count": 2
+    }
+  ],
+  "Mnemonics": [
+    {
+      "label": "",
+      "mnemonic": "EncountBoss",
+      "type": 1,
+      "comment": "",
+      "operands": {
+        "iValues": [904],
+        "rValues": [],
+        "sValues": []
+      }
+    },
+    {
+      "label": "",
+      "mnemonic": "Exit",
+      "type": 1,
+      "comment": "",
+      "operands": {
+        "iValues": [],
+        "rValues": [],
+        "sValues": []
+      }
+    }
+  ]
+}

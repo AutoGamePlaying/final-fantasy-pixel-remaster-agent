@@ -1,0 +1,59 @@
+{
+  "Name": "sc_spec_branches",
+  "Segments": [{ "Label": "Main", "EntryPoint": 0, "Count": 7 }],
+  "Mnemonics": [
+    {
+      "label": "Main",
+      "mnemonic": "Nop",
+      "type": 1,
+      "comment": "",
+      "operands": { "iValues": [], "rValues": [], "sValues": [] }
+    },
+    {
+      "label": "",
+      "mnemonic": "Branch",
+      "type": 1,
+      "comment": "",
+      "operands": { "iValues": [7, 1, 4], "rValues": [], "sValues": ["ScenarioFlag1", "＝", "imm"] }
+    },
+    {
+      "label": "",
+      "mnemonic": "SetFlag",
+      "type": 1,
+      "comment": "",
+      "operands": { "iValues": [8], "rValues": [], "sValues": ["ScenarioFlag1"] }
+    },
+    {
+      "label": "",
+      "mnemonic": "Jump",
+      "type": 1,
+      "comment": "",
+      "operands": { "iValues": [6], "rValues": [], "sValues": [] }
+    },
+    {
+      "label": "",
+      "mnemonic": "Branch",
+      "type": 1,
+      "comment": "",
+      "operands": {
+        "iValues": [9, 7, 6],
+        "rValues": [],
+        "sValues": ["ScenarioFlag1", "＝", "ScenarioFlag2"]
+      }
+    },
+    {
+      "label": "",
+      "mnemonic": "GetItem",
+      "type": 1,
+      "comment": "",
+      "operands": { "iValues": [50, 1], "rValues": [], "sValues": [] }
+    },
+    {
+      "label": "",
+      "mnemonic": "Exit",
+      "type": 1,
+      "comment": "",
+      "operands": { "iValues": [], "rValues": [], "sValues": [] }
+    }
+  ]
+}

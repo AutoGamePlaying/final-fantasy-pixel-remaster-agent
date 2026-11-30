@@ -1,0 +1,70 @@
+{
+  "game": "ff1",
+  "table": "encounters",
+  "rows": [
+    {
+      "scope": "map",
+      "mapId": 1,
+      "areaId": null,
+      "groupId": 700,
+      "weight": 100,
+      "monsterIds": [50, 50]
+    },
+    {
+      "scope": "area",
+      "mapId": null,
+      "areaId": 10,
+      "groupId": 701,
+      "weight": 50,
+      "monsterIds": [51]
+    },
+    {
+      "scope": "area",
+      "mapId": null,
+      "areaId": 20,
+      "groupId": 702,
+      "weight": 50,
+      "monsterIds": [50, 51]
+    },
+    {
+      "scope": "area",
+      "mapId": null,
+      "areaId": 20,
+      "groupId": 700,
+      "weight": 25,
+      "monsterIds": [50, 50]
+    },
+    {
+      "scope": "area",
+      "mapId": null,
+      "areaId": 50,
+      "groupId": 703,
+      "weight": 50,
+      "monsterIds": [50]
+    },
+    {
+      "scope": "area",
+      "mapId": null,
+      "areaId": 50,
+      "groupId": 704,
+      "weight": 50,
+      "monsterIds": [51]
+    },
+    {
+      "scope": "map",
+      "mapId": 5,
+      "areaId": null,
+      "groupId": 703,
+      "weight": 50,
+      "monsterIds": [50]
+    },
+    {
+      "scope": "map",
+      "mapId": 5,
+      "areaId": null,
+      "groupId": 704,
+      "weight": 50,
+      "monsterIds": [51]
+    }
+  ]
+}

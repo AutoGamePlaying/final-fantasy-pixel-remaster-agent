@@ -1,0 +1,31 @@
+{
+  "game": "ff1",
+  "position": {
+    "mapId": 1,
+    "arrivalPoint": 1000,
+    "layer": 0,
+    "facing": "Right"
+  },
+  "party": [
+    {
+      "name": "测试勇者",
+      "job": "自由人",
+      "level": 1,
+      "hp": 30,
+      "maxHp": 30,
+      "mp": 5,
+      "maxMp": 5,
+      "statuses": [],
+      "skills": []
+    }
+  ],
+  "inventory": [],
+  "gil": 0,
+  "flags": [],
+  "sources": {
+    "party": "自编 fixture：故意不写 position 来源",
+    "inventory": "自编 fixture",
+    "gil": "自编 fixture",
+    "flags": "自编 fixture"
+  }
+}

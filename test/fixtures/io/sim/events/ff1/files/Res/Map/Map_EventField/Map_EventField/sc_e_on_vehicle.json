@@ -1,0 +1,34 @@
+{
+  "Name": "sc_e_on_vehicle",
+  "Segments": [
+    {
+      "Label": "Main",
+      "EntryPoint": 0,
+      "Count": 2
+    }
+  ],
+  "Mnemonics": [
+    {
+      "label": "Main",
+      "mnemonic": "OnTheVehicle",
+      "type": 1,
+      "comment": "",
+      "operands": {
+        "iValues": [12, 0, 0, 0, 0, 0, 0, 0],
+        "rValues": [],
+        "sValues": []
+      }
+    },
+    {
+      "label": "",
+      "mnemonic": "Exit",
+      "type": 1,
+      "comment": "",
+      "operands": {
+        "iValues": [],
+        "rValues": [],
+        "sValues": []
+      }
+    }
+  ]
+}

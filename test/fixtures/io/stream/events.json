@@ -1,0 +1,349 @@
+[
+  {
+    "seq": 1,
+    "t": "2026-01-01T12:00:00Z",
+    "frame": 10,
+    "error": null,
+    "type": "hello",
+    "plugin": "0.14.9",
+    "product": "测试作品",
+    "gameVersion": "1.2.0",
+    "unity": "2022.3.0"
+  },
+  {
+    "seq": 2,
+    "t": "2026-01-01T12:00:01Z",
+    "frame": 11,
+    "error": null,
+    "type": "sample",
+    "scene": { "name": "Field", "state": "Player" },
+    "user": {
+      "mapId": 12,
+      "areaId": 3,
+      "area": "MSG_MAP_NAME_TEST",
+      "areaType": 1,
+      "areaText": "测试村",
+      "locationText": "广场",
+      "gil": 123,
+      "wins": 4,
+      "escapes": 1,
+      "chests": 2,
+      "saves": 3
+    },
+    "field": { "cell": [5, 6], "moveState": "Walk" },
+    "party": [
+      {
+        "id": 1,
+        "name": "角色甲",
+        "job": 1,
+        "jobName": "战士",
+        "lv": 8,
+        "hp": 50,
+        "maxHp": 60,
+        "mp": 10,
+        "maxMp": 12,
+        "status": ["中毒"],
+        "abilities": [{ "name": "火", "type": 1, "mp": 3 }]
+      }
+    ],
+    "dialog": { "open": true, "playing": false, "speaker": "角色甲", "lines": ["台词"] },
+    "choice": {
+      "select": { "open": true, "options": ["是", "否"], "labels": ["是", "否"], "cursor": 0 },
+      "multiple": null
+    },
+    "battle": {
+      "active": true,
+      "groupId": null,
+      "atb": "wait",
+      "enemies": [
+        {
+          "name": "小怪",
+          "id": 9,
+          "book": 7,
+          "hp": 3,
+          "maxHp": 5,
+          "mp": 0,
+          "status": [],
+          "boss": false
+        }
+      ],
+      "players": [
+        {
+          "name": "角色甲",
+          "id": 1,
+          "book": null,
+          "hp": 50,
+          "maxHp": 60,
+          "mp": 10,
+          "status": [],
+          "boss": false
+        }
+      ],
+      "notEscape": false,
+      "boss": false
+    },
+    "timer": { "active": true, "seconds": 5.5, "paused": false },
+    "gameover": { "open": false, "prompt": null, "state": null, "cursor": null, "autosave": null },
+    "errors": {},
+    "dropped": 0
+  },
+  {
+    "seq": 3,
+    "t": "2026-01-01T12:00:02Z",
+    "frame": 20,
+    "error": null,
+    "type": "dialog.play",
+    "state": "Message",
+    "field": true,
+    "auto": false,
+    "speaker": "角色甲",
+    "lines": ["台词一", "台词二"],
+    "ids": ["E_TEST_01"],
+    "lookups": ["MSG_TEST"]
+  },
+  {
+    "seq": 4,
+    "t": "2026-01-01T12:00:03Z",
+    "frame": 21,
+    "error": null,
+    "type": "dialog.close",
+    "state": "Player"
+  },
+  {
+    "seq": 5,
+    "t": "2026-01-01T12:00:04Z",
+    "frame": 22,
+    "error": null,
+    "type": "choice.open",
+    "kind": "select",
+    "state": "Message",
+    "default": 0,
+    "options": ["是", "否"],
+    "labels": ["是", "否"]
+  },
+  {
+    "seq": 6,
+    "t": "2026-01-01T12:00:05Z",
+    "frame": 23,
+    "error": null,
+    "type": "sysmsg",
+    "state": "Player",
+    "id": "MSG_ITEM",
+    "text": "得到了药水"
+  },
+  {
+    "seq": 7,
+    "t": "2026-01-01T12:00:06Z",
+    "frame": 24,
+    "error": null,
+    "type": "save.write",
+    "slot": 20,
+    "result": "Success"
+  },
+  {
+    "seq": 8,
+    "t": "2026-01-01T12:00:07Z",
+    "frame": 25,
+    "error": null,
+    "type": "bestiary.register",
+    "monster": 3,
+    "count": 1
+  },
+  {
+    "seq": 9,
+    "t": "2026-01-01T12:00:08Z",
+    "frame": 26,
+    "error": null,
+    "type": "steam.setAchievement",
+    "api": "ACH_TEST"
+  },
+  {
+    "seq": 10,
+    "t": "2026-01-01T12:00:09Z",
+    "frame": 27,
+    "error": null,
+    "type": "steam.setProgress",
+    "api": "PIC_TEST",
+    "value": 9
+  },
+  {
+    "seq": 11,
+    "t": "2026-01-01T12:00:10Z",
+    "frame": 28,
+    "error": null,
+    "type": "achievement.progress",
+    "kind": "Bestiary",
+    "value": 9,
+    "condition": 2,
+    "additional": false,
+    "now": 11
+  },
+  {
+    "seq": 12,
+    "t": "2026-01-01T12:00:11Z",
+    "frame": 29,
+    "error": null,
+    "type": "timer.start",
+    "seconds": 487.3,
+    "paused": false,
+    "required": 600
+  },
+  {
+    "seq": 13,
+    "t": "2026-01-01T12:00:12Z",
+    "frame": 30,
+    "error": null,
+    "type": "timer.end",
+    "reason": "finished"
+  },
+  {
+    "seq": 14,
+    "t": "2026-01-01T12:00:13Z",
+    "frame": 31,
+    "error": null,
+    "type": "map.change",
+    "from": 10,
+    "fromCell": [1, 2],
+    "to": 11,
+    "toCell": [3, 4],
+    "state": "Player"
+  },
+  {
+    "seq": 15,
+    "t": "2026-01-01T12:00:14Z",
+    "frame": 32,
+    "error": null,
+    "type": "pos.change",
+    "map": 11,
+    "area": 3,
+    "areaType": 1,
+    "areaText": "测试村",
+    "state": "Player",
+    "cell": [3, 4],
+    "dir": "Down",
+    "moving": true,
+    "dialog": false,
+    "battle": false,
+    "saves": 3,
+    "timer": null
+  },
+  {
+    "seq": 16,
+    "t": "2026-01-01T12:00:15Z",
+    "frame": 33,
+    "error": null,
+    "type": "battle.act",
+    "actor": {
+      "side": "enemy",
+      "name": "小怪",
+      "id": 9,
+      "book": 7,
+      "hp": 3,
+      "maxHp": 5
+    },
+    "command": { "id": 1, "name": "攻击" },
+    "abilities": [{ "id": 12, "name": "火球", "nameKey": null }],
+    "items": [{ "id": 5, "name": "药水" }],
+    "targets": [
+      {
+        "side": "player",
+        "name": "角色甲",
+        "id": 1,
+        "book": null,
+        "hp": 50,
+        "maxHp": 60
+      }
+    ],
+    "act": "Normal",
+    "use": "Ability",
+    "targetType": "SingleEnemy",
+    "auto": false,
+    "counter": false,
+    "counterCount": 0
+  },
+  {
+    "seq": 17,
+    "t": "2026-01-01T12:00:16Z",
+    "frame": 34,
+    "error": null,
+    "type": "battle.hit",
+    "act": {
+      "actor": {
+        "side": "enemy",
+        "name": "小怪",
+        "id": 9,
+        "book": 7,
+        "hp": 3,
+        "maxHp": 5
+      },
+      "command": { "id": 1, "name": "攻击" },
+      "abilities": [{ "id": 12, "name": "火球", "nameKey": null }],
+      "counter": false
+    },
+    "target": {
+      "side": "player",
+      "name": "角色甲",
+      "id": 1,
+      "book": null,
+      "hp": 50,
+      "maxHp": 60
+    },
+    "value": 40,
+    "hit": "Hit",
+    "hitCount": 1,
+    "miss": false,
+    "heal": false,
+    "conditions": [{ "name": "中毒", "change": "add" }]
+  },
+  {
+    "seq": 18,
+    "t": "2026-01-01T12:00:17Z",
+    "frame": 35,
+    "error": null,
+    "type": "battle.ai",
+    "monster": 9,
+    "scriptId": 7,
+    "scriptName": "sc_ai_test",
+    "length": 812
+  },
+  {
+    "seq": 19,
+    "t": "2026-01-01T12:00:18Z",
+    "frame": 36,
+    "error": null,
+    "type": "walk.start",
+    "walkSeq": 1,
+    "map": 11,
+    "path": [
+      [1, 2],
+      [2, 2],
+      [2, 3]
+    ],
+    "goal": [2, 3],
+    "label": "go → 测试"
+  },
+  {
+    "seq": 20,
+    "t": "2026-01-01T12:00:19Z",
+    "frame": 37,
+    "error": null,
+    "type": "walk.progress",
+    "walkSeq": 1,
+    "index": 1,
+    "steps": 1,
+    "cell": [2, 2],
+    "segment": { "n": 1, "of": 2 }
+  },
+  {
+    "seq": 21,
+    "t": "2026-01-01T12:00:20Z",
+    "frame": 38,
+    "error": null,
+    "type": "walk.end",
+    "walkSeq": 1,
+    "reason": "arrived",
+    "index": 2,
+    "steps": 2,
+    "cell": [2, 3]
+  }
+]

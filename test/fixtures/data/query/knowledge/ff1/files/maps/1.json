@@ -1,0 +1,181 @@
+{
+  "id": 1,
+  "name": "Map_TestTown",
+  "title": {
+    "ja": "テストの町",
+    "en": "Test Town",
+    "zhc": "测试镇"
+  },
+  "packageName": "Map_TestTown",
+  "assetName": "map_test_town",
+  "titleKey": "TEST_TOWN",
+  "areaId": 10,
+  "saveAvailable": true,
+  "width": 32,
+  "height": 32,
+  "chests": [
+    {
+      "cell": [7, 7],
+      "name": "测试宝箱",
+      "contentId": 10,
+      "contentNum": 1,
+      "flagId": 11,
+      "hidden": false
+    }
+  ],
+  "exits": [
+    {
+      "cell": [7, 7],
+      "name": "去测试洞窟",
+      "toMap": 2,
+      "toPoint": 3,
+      "kind": "goto"
+    }
+  ],
+  "events": [
+    {
+      "file": "ev_town.json",
+      "name": "测试事件甲",
+      "cell": [7, 7],
+      "rect": {
+        "x1": 7,
+        "y1": 7,
+        "x2": 7,
+        "y2": 7
+      },
+      "scriptId": 1,
+      "objectType": 5,
+      "entityId": 7,
+      "encounterGroupId": null,
+      "monsterIds": null,
+      "layer": "ev_town",
+      "condition": [],
+      "inline": false
+    },
+    {
+      "file": "ev_town_b.json",
+      "name": "测试事件乙",
+      "cell": [7, 7],
+      "rect": {
+        "x1": 7,
+        "y1": 7,
+        "x2": 9,
+        "y2": 9
+      },
+      "scriptId": 2,
+      "objectType": 5,
+      "entityId": 9,
+      "encounterGroupId": 700,
+      "monsterIds": [50, 50],
+      "layer": "ev_town_b",
+      "condition": null,
+      "inline": false
+    },
+    {
+      "file": "ev_town.json",
+      "name": "测试事件丙",
+      "cell": [10, 10],
+      "rect": null,
+      "scriptId": 3,
+      "objectType": 5,
+      "entityId": 10,
+      "encounterGroupId": null,
+      "monsterIds": null,
+      "layer": "ev_town",
+      "condition": [
+        {
+          "flag": "ScenarioFlag1",
+          "index": 2,
+          "value": 1
+        }
+      ],
+      "inline": false
+    }
+  ],
+  "jumps": [],
+  "npcs": [
+    {
+      "cell": [5, 5],
+      "name": "测试店员",
+      "objectType": 17,
+      "file": "entity_default.json",
+      "entityId": 20,
+      "messageKey": "MSG_TEST_CLERK",
+      "scriptId": null,
+      "shopId": 100
+    },
+    {
+      "cell": [7, 7],
+      "name": "测试路人",
+      "objectType": 6,
+      "file": "entity_default.json",
+      "entityId": 8,
+      "messageKey": null,
+      "scriptId": 4,
+      "shopId": null
+    }
+  ],
+  "hiddenItems": [
+    {
+      "cell": [7, 7],
+      "contentId": 11,
+      "contentNum": 1,
+      "flagId": 12,
+      "script": null
+    },
+    {
+      "cell": [7, 7],
+      "contentId": 12,
+      "contentNum": 1,
+      "flagId": null,
+      "script": "sc_hidden_a"
+    },
+    {
+      "cell": [9, 9],
+      "contentId": 20,
+      "contentNum": 1,
+      "flagId": null,
+      "script": "sc_hidden_b"
+    },
+    {
+      "cell": [9, 9],
+      "contentId": 21,
+      "contentNum": 2,
+      "flagId": null,
+      "script": "sc_hidden_b"
+    }
+  ],
+  "hiddenItemSkipped": 0,
+  "savePoints": [
+    {
+      "cell": [7, 7],
+      "name": "测试存档点",
+      "objectType": 14
+    }
+  ],
+  "restorePoints": [
+    {
+      "cell": [7, 7],
+      "name": "测试回复点",
+      "objectType": 15
+    }
+  ],
+  "moveAreas": [],
+  "collision": [],
+  "damage": [],
+  "hiddenPassages": [],
+  "toLayers": [],
+  "unresolved": [],
+  "worldExits": [],
+  "points": [
+    {
+      "id": 3,
+      "cell": [4, 5],
+      "layer": 1,
+      "direction": 4
+    }
+  ],
+  "requiredStepsMin": 100,
+  "requiredStepsMax": 150,
+  "subtractSteps": 5
+}

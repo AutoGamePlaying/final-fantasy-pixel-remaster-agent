@@ -1,0 +1,56 @@
+{
+  "Name": "sc_e_gift",
+  "Segments": [
+    {
+      "Label": "Main",
+      "EntryPoint": 0,
+      "Count": 4
+    }
+  ],
+  "Mnemonics": [
+    {
+      "label": "",
+      "mnemonic": "Msg",
+      "type": 1,
+      "comment": "",
+      "operands": {
+        "iValues": [],
+        "rValues": [],
+        "sValues": ["TEST_GIFT_1"]
+      }
+    },
+    {
+      "label": "",
+      "mnemonic": "Msg",
+      "type": 1,
+      "comment": "",
+      "operands": {
+        "iValues": [],
+        "rValues": [],
+        "sValues": ["TEST_GIFT_2"]
+      }
+    },
+    {
+      "label": "",
+      "mnemonic": "GetItem",
+      "type": 1,
+      "comment": "",
+      "operands": {
+        "iValues": [10, 5],
+        "rValues": [],
+        "sValues": []
+      }
+    },
+    {
+      "label": "",
+      "mnemonic": "Exit",
+      "type": 1,
+      "comment": "",
+      "operands": {
+        "iValues": [],
+        "rValues": [],
+        "sValues": []
+      }
+    }
+  ]
+}

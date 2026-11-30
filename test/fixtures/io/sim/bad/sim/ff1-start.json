@@ -1,0 +1,33 @@
+{
+  "game": "ff1",
+  "position": {
+    "mapId": 1,
+    "arrivalPoint": 1000,
+    "cell": [3, 3],
+    "layer": 0,
+    "facing": "Right"
+  },
+  "party": [
+    {
+      "name": "测试勇者",
+      "job": "自由人",
+      "level": 1,
+      "hp": 30,
+      "maxHp": 30,
+      "mp": 5,
+      "maxMp": 5,
+      "statuses": [],
+      "skills": []
+    }
+  ],
+  "inventory": [],
+  "gil": 0,
+  "flags": [],
+  "sources": {
+    "position": "自编 fixture：故意把 cell 和落点写得不一致",
+    "party": "自编 fixture",
+    "inventory": "自编 fixture",
+    "gil": "自编 fixture",
+    "flags": "自编 fixture"
+  }
+}

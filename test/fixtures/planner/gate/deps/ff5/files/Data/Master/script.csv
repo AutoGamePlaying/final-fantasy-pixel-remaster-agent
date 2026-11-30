@@ -1,0 +1,8 @@
+id,script_name
+1,sc_e_gate_set
+2,sc_e_gate_need
+3,sc_e_gate_boss
+4,sc_e_gate_choice
+5,sc_e_gate_boss_wall
+6,sc_e_gate_boss_solid
+7,sc_e_gate_preflight

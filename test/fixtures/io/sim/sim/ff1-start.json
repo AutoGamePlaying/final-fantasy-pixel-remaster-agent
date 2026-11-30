@@ -1,0 +1,50 @@
+{
+  "game": "ff1",
+  "position": {
+    "mapId": 1,
+    "arrivalPoint": 1000,
+    "layer": 0,
+    "facing": "Right"
+  },
+  "vehicle": {
+    "kind": "chocobo",
+    "mapId": 1,
+    "cell": [2, 2],
+    "riding": true
+  },
+  "party": [
+    {
+      "name": "测试勇者",
+      "job": "自由人",
+      "level": 1,
+      "hp": 30,
+      "maxHp": 30,
+      "mp": 5,
+      "maxMp": 5,
+      "statuses": [],
+      "skills": []
+    }
+  ],
+  "inventory": [
+    { "itemId": 10, "count": 1 },
+    { "itemId": 20, "count": 2 }
+  ],
+  "gil": 500,
+  "flags": [{ "kind": "ScenarioFlag1", "index": 0, "value": 1 }],
+  "bestiary": [500],
+  "openedChests": [{ "mapId": 2, "flagId": 11 }],
+  "triggeredEvents": ["2:ev_test.json:7"],
+  "clockMs": 1000,
+  "sources": {
+    "position": "自编 fixture：地图 1 的世界落点 1000 在 (2,2)",
+    "vehicle": "自编 fixture：开局骑陆行鸟，停在 (2,2)",
+    "party": "自编 fixture：一名 1 级自由人",
+    "inventory": "自编 fixture：道具 10×1、20×2",
+    "gil": "自编 fixture：500 金币",
+    "flags": "自编 fixture：ScenarioFlag1[0]=1",
+    "bestiary": "自编 fixture：已登记图鉴 500",
+    "openedChests": "自编 fixture：地图 2 旗标 11 已开",
+    "triggeredEvents": "自编 fixture：地图 2 事件 7 已触发",
+    "clockMs": "自编 fixture：假时钟从 1000 毫秒开始"
+  }
+}

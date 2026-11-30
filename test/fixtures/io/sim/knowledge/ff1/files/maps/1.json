@@ -1,0 +1,99 @@
+{
+  "id": 1,
+  "name": "Map_TestWorld",
+  "title": {
+    "ja": "テストの世界",
+    "en": "Test World",
+    "zhc": "测试世界"
+  },
+  "packageName": "Map_TestWorld",
+  "assetName": "map_test_world",
+  "titleKey": "TEST_WORLD",
+  "areaId": 30,
+  "saveAvailable": false,
+  "width": 8,
+  "height": 8,
+  "chests": [],
+  "exits": [],
+  "events": [],
+  "jumps": [],
+  "npcs": [],
+  "hiddenItems": [],
+  "hiddenItemSkipped": 0,
+  "savePoints": [],
+  "restorePoints": [],
+  "moveAreas": [],
+  "collision": [],
+  "damage": [],
+  "hiddenPassages": [],
+  "toLayers": [],
+  "unresolved": [],
+  "world": {
+    "width": 8,
+    "height": 8,
+    "modes": {
+      "walk": [
+        "00111100",
+        "01111110",
+        "11111111",
+        "11100111",
+        "11100111",
+        "01111110",
+        "00111100",
+        "00000000"
+      ],
+      "chocobo": [
+        "00111100",
+        "01111110",
+        "11111111",
+        "11100111",
+        "11100111",
+        "01111110",
+        "00111100",
+        "00000000"
+      ],
+      "ship": [
+        "10000001",
+        "00000000",
+        "00000000",
+        "00000000",
+        "00000000",
+        "00000000",
+        "00000000",
+        "10000001"
+      ],
+      "airship": [
+        "11111111",
+        "11111111",
+        "11111111",
+        "11111111",
+        "11111111",
+        "11111111",
+        "11111111",
+        "11111111"
+      ]
+    },
+    "points": [
+      {
+        "point": 1000,
+        "cell": [2, 2],
+        "name": "开局落点"
+      }
+    ],
+    "terrain": [
+      "16,19,3,3,3,3,19,16",
+      "19,3,3,3,3,3,3,19",
+      "3,3,3,3,3,3,3,3",
+      "3,3,3,19,19,3,3,3",
+      "3,3,3,19,19,3,3,3",
+      "19,3,3,3,3,3,3,19",
+      "19,19,3,3,3,3,19,19",
+      "16,19,19,19,19,19,19,16"
+    ]
+  },
+  "worldExits": [],
+  "points": [],
+  "requiredStepsMin": 100,
+  "requiredStepsMax": 150,
+  "subtractSteps": 5
+}

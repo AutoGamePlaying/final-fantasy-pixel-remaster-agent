@@ -1,0 +1,67 @@
+{
+  "Name": "sc_e_restore",
+  "Segments": [
+    {
+      "Label": "Main",
+      "EntryPoint": 0,
+      "Count": 5
+    }
+  ],
+  "Mnemonics": [
+    {
+      "label": "",
+      "mnemonic": "Msg",
+      "type": 1,
+      "comment": "",
+      "operands": {
+        "iValues": [0],
+        "rValues": [],
+        "sValues": ["TEST_RESTORE_1"]
+      }
+    },
+    {
+      "label": "",
+      "mnemonic": "RecoveryHP",
+      "type": 1,
+      "comment": "",
+      "operands": {
+        "iValues": [0, 1, 1],
+        "rValues": [],
+        "sValues": []
+      }
+    },
+    {
+      "label": "",
+      "mnemonic": "RecoveryMP",
+      "type": 1,
+      "comment": "",
+      "operands": {
+        "iValues": [0, 1, 1],
+        "rValues": [],
+        "sValues": []
+      }
+    },
+    {
+      "label": "",
+      "mnemonic": "RemoveCondition",
+      "type": 1,
+      "comment": "",
+      "operands": {
+        "iValues": [0],
+        "rValues": [],
+        "sValues": []
+      }
+    },
+    {
+      "label": "",
+      "mnemonic": "Exit",
+      "type": 1,
+      "comment": "",
+      "operands": {
+        "iValues": [],
+        "rValues": [],
+        "sValues": []
+      }
+    }
+  ]
+}
