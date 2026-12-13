@@ -1,15 +1,15 @@
 /**
  * Talk to the pilot agent on the game host (machine/pilot-agent.ps1): one command file in,
- * one result file out, one SSH round trip each. The agent presses keys only while the game
- * window is in front.
+ * one result file out, one PowerShell round trip each (over SSH in remote mode). The agent
+ * presses keys only while the game window is in front.
  *
- * When the LAN link to the bridge is available, `send` answers state reads and plain key presses
+ * When the bridge link is available, `send` answers state reads and plain key presses
  * over it in milliseconds rather than about a second; the pilot agent keeps the rest (walk,
- * battle, story, screenshots, focus). If the link fails, the call falls back to SSH and the link
- * rests for a while. Every call's time goes to the timing file under runDir().
+ * battle, story, screenshots, focus). If the link fails, the call falls back to the pilot agent
+ * and the link rests for a while. Every call's time goes to the timing file under runDir().
  *
- * A GameIO is bound to one tool call's signal: its sends, sleeps and SSH children stop together.
- * It corresponds to docs/migration-plan.md §4 and §6 M3.
+ * A GameIO is bound to one tool call's signal: its sends, sleeps and PowerShell children stop
+ * together. It corresponds to docs/migration-plan.md §4 and §6 M3.
  */
 
 import { appendFile, mkdir } from "node:fs/promises";
@@ -24,6 +24,7 @@ import {
   runPs,
   runScp,
   sessionRequest,
+  target,
   type Machine,
 } from "./machine.ts";
 
@@ -176,7 +177,7 @@ export function createLiveGameIO(
       return result;
     }
     let result: Reply | undefined;
-    let via = "ssh";
+    let via = machine.mode === "local" ? "local" : "ssh";
     const canUseLink =
       link !== undefined &&
       env.FFPR_LINK !== "off" &&
@@ -320,7 +321,7 @@ export async function throughLink(
   return { ok: true, [op]: reply[op] === undefined ? null : reply[op] };
 }
 
-/** Drop a command file for the agent and wait for its result, in one SSH round trip. */
+/** Drop a command file for the agent and wait for its result, in one PowerShell round trip. */
 export async function sendSsh(
   machine: Machine,
   op: string,
@@ -502,7 +503,8 @@ export async function fetchShot(
   await mkdir(SHOTS, { recursive: true });
   const id = text(result.id) ?? String(result.id);
   const local = join(SHOTS, `${id}.png`);
-  const remote = `${machine.user}@${machine.host}:${agentDir(machine, game)}/${id}.png`;
+  const source = `${agentDir(machine, game)}/${id}.png`;
+  const remote = machine.mode === "local" ? source : `${target(machine)}:${source}`;
   await runScp(machine, remote, local, { signal });
   return local;
 }

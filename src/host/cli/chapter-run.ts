@@ -199,10 +199,13 @@ async function loadGraph(game: string, signal: AbortSignal): Promise<FlagGraph |
   }
 }
 
-async function liveIO(game: string, signal: AbortSignal): Promise<GameIO> {
+async function liveIO(
+  game: string,
+  signal: AbortSignal,
+): Promise<{ readonly io: GameIO; readonly link: BridgeLink | undefined }> {
   const machine = await loadMachine(undefined, signal);
   const link = await BridgeLink.load({ signal });
-  return createLiveGameIO(machine, link, signal, { game });
+  return { io: createLiveGameIO(machine, link, signal, { game }), link };
 }
 
 async function main(): Promise<void> {
@@ -214,14 +217,22 @@ async function main(): Promise<void> {
   };
   process.once("SIGINT", onSignal);
   process.once("SIGTERM", onSignal);
+  // 12-13 live: the run logged run.end but the process stayed alive for 25 minutes, because the
+  // bridge's kept-open WebSockets were never closed.
+  let link: BridgeLink | null = null;
   try {
     const signal = controller.signal;
     const plan = await readPlan(args.plan, signal);
     const data = await loadGameData(args.game, { signal });
     const graph = await loadGraph(args.game, signal);
-    const io: GameIO = args.sim
-      ? await simIO(args, signal, data, graph)
-      : await liveIO(args.game, signal);
+    let io: GameIO;
+    if (args.sim) {
+      io = await simIO(args, signal, data, graph);
+    } else {
+      const live = await liveIO(args.game, signal);
+      link = live.link ?? null;
+      io = live.io;
+    }
     let progress: ChapterProgress | null = null;
     if (args.resume || args.from !== null || args.abandon) {
       try {
@@ -269,6 +280,9 @@ async function main(): Promise<void> {
       ...(args.from === null ? {} : { from: args.from }),
       abandon: args.abandon,
       ...(args.progressPath === null ? {} : { progressPath: args.progressPath }),
+      say: (line) => {
+        console.log(line);
+      },
     });
     await logger.flush();
     const events = await readRunEvents(runFile(args.game));
@@ -289,6 +303,7 @@ async function main(): Promise<void> {
     console.log(formatChapterRunReport(report));
     if (result.status !== "done") process.exitCode = 1;
   } finally {
+    link?.close();
     process.off("SIGINT", onSignal);
     process.off("SIGTERM", onSignal);
   }

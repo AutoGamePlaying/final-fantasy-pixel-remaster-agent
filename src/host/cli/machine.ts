@@ -1,8 +1,8 @@
 /**
- * Operate the Windows game host from the dev box: check SSH, see which game is open, launch
- * one, or fetch the assemblies reverse engineering needs. It replaces the old Python CLI's
- * `ping`, `launch` and `fetch-assemblies` commands; `link` and `deploy` are one-time setup and
- * are not here (machine/sync.sh syncs the scripts).
+ * Operate the Windows game host from the dev box or on the host itself: check PowerShell, see
+ * which game is open, launch one, or fetch the assemblies reverse engineering needs. It replaces
+ * the old Python CLI's `ping`, `launch` and `fetch-assemblies` commands; `link` and `deploy` are
+ * one-time setup and are not here (machine/sync.sh syncs the scripts).
  *
  *   node src/host/cli/machine.ts ping
  *   node src/host/cli/machine.ts running
@@ -33,7 +33,7 @@ import {
 const USAGE = `用法: node src/host/cli/machine.ts <子命令> [参数]
 
 子命令:
-  ping                   检查 SSH,打印游戏主机上的 PowerShell 版本和当前账号
+  ping                   检查连接,打印游戏主机上的 PowerShell 版本和当前账号;本机模式也打印根目录
   running                看游戏主机上开着哪一作
   launch <ffN>           在游戏主机桌面上启动一作,打印中文结果
   fetch-assemblies <ffN> 取回逆向需要的程序集到 <deps>/<ffN>/
@@ -51,6 +51,9 @@ interface Options {
 }
 
 async function ping(machine: Machine): Promise<number> {
+  if (machine.mode === "local") {
+    process.stdout.write(`本机模式\n根目录:${machine.root}\n`);
+  }
   const result = await runPs(
     machine,
     "$id = [Security.Principal.WindowsIdentity]::GetCurrent()\n" +
@@ -99,7 +102,12 @@ async function fetchAssemblies(machine: Machine, gameKey: string | undefined): P
   const destination = join(deps, game.key);
   await rm(destination, { recursive: true, force: true });
   await mkdir(deps, { recursive: true });
-  await runScp(machine, `${target(machine)}:${machine.root}/staging/${game.key}`, deps);
+  const source = `${machine.root}/staging/${game.key}`;
+  if (machine.mode === "local") {
+    await runScp(machine, source, destination);
+  } else {
+    await runScp(machine, `${target(machine)}:${source}`, deps);
+  }
   console.log(`已取回到 ${destination}`);
   return 0;
 }

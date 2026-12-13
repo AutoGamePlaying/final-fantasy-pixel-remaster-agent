@@ -5,10 +5,13 @@
  * message. It corresponds to docs/migration-plan.md §3 and §6 M3.
  */
 
+import { readFile } from "node:fs/promises";
 import {
   AsyncLock,
   MACHINE_ENV,
   describeError,
+  isMissingFile,
+  isRecord,
   readEnvFile,
   secretsPath,
 } from "../../shared/index.ts";
@@ -30,6 +33,8 @@ export interface BridgeLoadOptions {
   port?: number;
   /** Whether machine.env's BRIDGE_URL applies; it names FF5's port, so only FF5 reads it. */
   machineUrl?: boolean;
+  /** Test seam; production reads process.env. */
+  env?: NodeJS.ProcessEnv;
   signal?: AbortSignal;
 }
 
@@ -68,22 +73,32 @@ export class BridgeLink {
   }
 
   /**
-   * Build a link from the two config files. The explicit URL wins, then (FF5 only) BRIDGE_URL,
-   * then GAME_HOST with this game's port. Without BRIDGE_TOKEN there is no link and callers
-   * skip the bridge.
+   * Build a remote link from secrets.env and machine.env. Local mode instead reads BRIDGE_TOKEN
+   * or <GAME_HOST_ROOT>/bridge.json and defaults to the loopback address.
    */
   static async load(options: BridgeLoadOptions = {}): Promise<BridgeLink | undefined> {
     const secretsFile = options.secretsFile ?? secretsPath();
     const machineEnv = options.machineEnv ?? MACHINE_ENV;
+    const env = options.env ?? process.env;
+    const machine = await readEnvFile(machineEnv, options.signal);
+    const hostOverride = env.FFPR_GAME_HOST?.trim();
+    const configuredHost = hostOverride || machine.GAME_HOST?.trim() || machine.LAPTOP_HOST?.trim();
+    if (configuredHost === "local") {
+      const root =
+        env.GAME_HOST_ROOT?.trim() || machineEnvValue(machine, "GAME_HOST_ROOT") || "C:/ffpr";
+      const token =
+        env.BRIDGE_TOKEN?.trim() || (await readLocalToken(`${root}/bridge.json`, options.signal));
+      const url = options.url?.trim() || `http://127.0.0.1:${options.port ?? DEFAULT_PORT}`;
+      return new BridgeLink(url, token);
+    }
     const secrets = await readEnvFile(secretsFile, options.signal);
     const token = secrets.BRIDGE_TOKEN;
     if (!token) return undefined;
     const explicit = options.url?.trim();
     if (explicit) return new BridgeLink(explicit, token);
-    const machine = await readEnvFile(machineEnv, options.signal);
     const configured = options.machineUrl === false ? undefined : machine.BRIDGE_URL?.trim();
     if (configured) return new BridgeLink(configured, token);
-    const host = machineEnvValue(machine, "GAME_HOST");
+    const host = hostOverride || machineEnvValue(machine, "GAME_HOST");
     if (!host) {
       throw new Error(`machine.env 里缺少 GAME_HOST,也没有配置 BRIDGE_URL:${machineEnv}`);
     }
@@ -269,6 +284,32 @@ export class BridgeLink {
     this.sockets.delete(path);
     if (socket) closeState(socket);
   }
+}
+
+async function readLocalToken(path: string, signal?: AbortSignal): Promise<string> {
+  let body: string;
+  try {
+    body = await readFile(path, { encoding: "utf8", signal });
+  } catch (error) {
+    signal?.throwIfAborted();
+    if (isMissingFile(error)) {
+      throw new LinkError(`缺少 ${path}:本机模式需要其中的 token 字段,也可以设置 BRIDGE_TOKEN`);
+    }
+    throw new LinkError(`读不了 ${path}:${describeError(error)}`, { cause: error });
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(body);
+  } catch {
+    throw new LinkError(`${path} 不是合法 JSON,读不了 token 字段`);
+  }
+  if (!isRecord(parsed) || !("token" in parsed)) {
+    throw new LinkError(`${path} 里缺少 token 字段`);
+  }
+  if (typeof parsed.token !== "string" || parsed.token.trim() === "") {
+    throw new LinkError(`${path} 的 token 字段必须是非空字符串`);
+  }
+  return parsed.token;
 }
 
 function closeState(socket: SocketState): void {

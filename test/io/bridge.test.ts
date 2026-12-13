@@ -215,6 +215,105 @@ void test("load returns undefined without BRIDGE_TOKEN", async () => {
   }
 });
 
+void test("local load uses bridge.json's token and the loopback port", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "ffpr-bridge-local-"));
+  const server = new FakeBridge("self-made-file-token");
+  await server.start();
+  let link: BridgeLink | undefined;
+  try {
+    await writeFile(
+      join(directory, "bridge.json"),
+      JSON.stringify({ listen: "127.0.0.1", allow: [], token: server.token }),
+      "utf8",
+    );
+    link = await BridgeLink.load({
+      env: { FFPR_GAME_HOST: "local", GAME_HOST_ROOT: directory },
+      machineEnv: join(directory, "missing.env"),
+      secretsFile: join(directory, "missing-secrets.env"),
+      url: server.url,
+    });
+    assert.ok(link);
+    assert.deepEqual(await link.health(SIGNAL), { ok: true });
+
+    const loopback = await BridgeLink.load({
+      env: { FFPR_GAME_HOST: "local", BRIDGE_TOKEN: "self-made-env-token" },
+      machineEnv: join(directory, "missing.env"),
+      secretsFile: join(directory, "missing-secrets.env"),
+      port: 47806,
+    });
+    assert.ok(loopback);
+    assert.equal(loopback.url, "http://127.0.0.1:47806");
+  } finally {
+    link?.close();
+    await server.stop();
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+void test("local load prefers BRIDGE_TOKEN over bridge.json", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "ffpr-bridge-local-"));
+  const server = new FakeBridge("self-made-environment-token");
+  await server.start();
+  let link: BridgeLink | undefined;
+  try {
+    await writeFile(
+      join(directory, "bridge.json"),
+      JSON.stringify({ token: "self-made-wrong-file-token" }),
+      "utf8",
+    );
+    link = await BridgeLink.load({
+      env: {
+        FFPR_GAME_HOST: "local",
+        GAME_HOST_ROOT: directory,
+        BRIDGE_TOKEN: server.token,
+      },
+      machineEnv: join(directory, "missing.env"),
+      secretsFile: join(directory, "missing-secrets.env"),
+      url: server.url,
+    });
+    assert.ok(link);
+    assert.deepEqual(await link.health(SIGNAL), { ok: true });
+  } finally {
+    link?.close();
+    await server.stop();
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+void test("local bridge.json errors name the path and field without leaking values", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "ffpr-bridge-local-"));
+  const secret = "self-made-secret-that-must-not-leak";
+  const path = join(directory, "bridge.json");
+  const options = {
+    env: { FFPR_GAME_HOST: "local", GAME_HOST_ROOT: directory },
+    machineEnv: join(directory, "missing.env"),
+    secretsFile: join(directory, "missing-secrets.env"),
+  };
+  try {
+    await assert.rejects(BridgeLink.load(options), (error: unknown) => {
+      assert.ok(error instanceof Error);
+      assert.match(error.message, /bridge\.json.*token/);
+      assert.ok(!error.message.includes(secret));
+      return true;
+    });
+    for (const body of [
+      JSON.stringify({ listen: secret }),
+      JSON.stringify({ token: 42, note: secret }),
+      `{"token":"${secret}"`,
+    ]) {
+      await writeFile(path, body, "utf8");
+      await assert.rejects(BridgeLink.load(options), (error: unknown) => {
+        assert.ok(error instanceof Error);
+        assert.match(error.message, /bridge\.json.*token/);
+        assert.ok(!error.message.includes(secret));
+        return true;
+      });
+    }
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
 void test("load prefers the explicit URL, then BRIDGE_URL, then GAME_HOST", async () => {
   const directory = await mkdtemp(join(tmpdir(), "ffpr-bridge-"));
   try {

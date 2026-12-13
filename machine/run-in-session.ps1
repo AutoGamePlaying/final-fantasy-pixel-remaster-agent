@@ -1,6 +1,6 @@
-﻿# Executed in your desktop session by scheduled task FFPR-Agent-Session.
-# Reads C:\ffpr\session\request.json written by the dev box, runs the requested program, and writes
-# status to <id>.status.json.
+﻿# Executed in your desktop session by scheduled task FFPR-Agent-Session, or directly in local mode.
+# Reads C:\ffpr\session\request.json by default (or -Request), runs the requested program, and
+# writes status to <id>.status.json.
 #
 # request.json fields:
 #   id          request id used by the dev box to locate the status file
@@ -19,11 +19,21 @@
 # `powershell.exe -WindowStyle Hidden`. Every child program started with Start-Process opened a
 # console window and left it there. Non-URL launches now go through ProcessStartInfo with
 # CreateNoWindow; `visible: true` keeps the old Start-Process path for programs that need one.
+param(
+    # A request filename under the session directory, or a full path. Local mode passes a unique
+    # <id>.request.json so it never shares request.json with the scheduled task.
+    [string]$Request = 'request.json'
+)
+
 $ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $PSScriptRoot 'FfprCommon.psm1') -Force
 
 $dir = Join-Path (Get-FfprRoot) 'session'
-$req = Get-Content (Join-Path $dir 'request.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+$requestPath = $Request
+if (-not [IO.Path]::IsPathRooted($requestPath)) {
+    $requestPath = Join-Path $dir $requestPath
+}
+$req = Get-Content $requestPath -Raw -Encoding UTF8 | ConvertFrom-Json
 $statusPath = Join-Path $dir "$($req.id).status.json"
 
 function Save-Status([hashtable]$Status) {

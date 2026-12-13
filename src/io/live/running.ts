@@ -12,7 +12,7 @@
 import { GAMES, describeError } from "../../shared/index.ts";
 import { deployedScript, psQuote, runPs, type Machine } from "./machine.ts";
 
-/** One PowerShell line per title would need six SSH connections; one `runPs` asks all six. */
+/** One PowerShell call asks all six titles, rather than one process per title. */
 export function runningGamesScript(machine: Machine): string {
   const keys = GAMES.map((game) => psQuote(game.key)).join(", ");
   return (
@@ -32,7 +32,7 @@ export function runningGamesScript(machine: Machine): string {
 }
 
 /**
- * The running game keys in ff1 … ff6 order. One SSH call; unknown keys in the answer are
+ * The running game keys in ff1 … ff6 order. One PowerShell call; unknown keys in the answer are
  * dropped, and malformed output is a Chinese error rather than an empty list.
  */
 export async function runningGames(machine: Machine, signal?: AbortSignal): Promise<string[]> {

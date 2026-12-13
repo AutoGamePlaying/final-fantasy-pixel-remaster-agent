@@ -1,7 +1,7 @@
 /**
- * The link to the Windows game host: SSH with one dedicated key, PowerShell over
- * -EncodedCommand, programs started on the desktop through the logon-only scheduled task, and
- * launching a game.
+ * The link to the Windows game host: PowerShell over -EncodedCommand, programs started on the
+ * desktop, and launching a game. Remote mode uses SSH and the logon-only scheduled task; local
+ * mode runs on the game host itself and starts the session script directly.
  *
  * Every process is spawned asynchronously: the plugin lives in dsh's event loop, so a blocking
  * SSH call would freeze the whole harness. All waiting functions take the caller's signal and
@@ -13,7 +13,7 @@
 
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { stat } from "node:fs/promises";
+import { cp, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import {
@@ -105,15 +105,11 @@ export class TimeoutError extends Error {
   }
 }
 
-export interface Machine {
-  readonly host: string;
-  readonly user: string;
-  /** Path to the dedicated private key, kept as a string. */
-  readonly key: string;
+interface MachineBase {
   readonly root: string;
-  /** The account logged on to the desktop, which the session task runs as (DOMAIN\user). */
+  /** The account logged on to the desktop, which the remote session task runs as. */
   readonly desktopUser?: string;
-  /** Scheduled task name on the game host; defaults to SESSION_TASK. */
+  /** Scheduled task name in remote mode; defaults to SESSION_TASK. */
   readonly sessionTask?: string;
   /**
    * The LAN link to the bridge (control plan §5): its URL, and the address the game host sees the
@@ -121,8 +117,35 @@ export interface Machine {
    */
   readonly bridgeUrl?: string;
   readonly devboxAddress?: string;
+  /** Tests point this at a fake PowerShell; production uses powershell.exe. */
+  readonly powerShellCommand?: string;
+}
+
+export interface RemoteMachine extends MachineBase {
+  /** Omitted in older callers, which are all remote. */
+  readonly mode?: "remote";
+  readonly host: string;
+  readonly user: string;
+  /** Path to the dedicated private key, kept as a string. */
+  readonly key: string;
   /** Tests point this at a fake ssh script; production uses the one on PATH. */
   readonly sshCommand?: string;
+}
+
+export interface LocalMachine extends MachineBase {
+  readonly mode: "local";
+  readonly host: "local";
+  readonly user?: undefined;
+  readonly key?: undefined;
+  /** Ignored locally; kept optional so existing remote-machine spreads stay type safe. */
+  readonly sshCommand?: string;
+}
+
+export type Machine = RemoteMachine | LocalMachine;
+
+export interface LoadMachineOptions {
+  readonly env?: NodeJS.ProcessEnv;
+  readonly platform?: NodeJS.Platform;
 }
 
 export interface ProcessResult {
@@ -136,6 +159,7 @@ interface RunOptions {
   check?: boolean;
   signal?: AbortSignal;
   env?: NodeJS.ProcessEnv;
+  windowsHide?: boolean;
 }
 
 export interface PsOptions {
@@ -199,18 +223,34 @@ export async function resolveDefaultKey(
 export async function loadMachine(
   path: string = process.env.FFPR_MACHINE_ENV || MACHINE_ENV,
   signal?: AbortSignal,
+  options: LoadMachineOptions = {},
 ): Promise<Machine> {
+  const env = options.env ?? process.env;
+  const hostOverride = env.FFPR_GAME_HOST?.trim();
+  let values: Record<string, string>;
   try {
     await stat(path);
+    values = await readEnvFile(path, signal);
   } catch (error) {
     signal?.throwIfAborted();
-    if (isMissingFile(error)) {
+    if (isMissingFile(error) && hostOverride === "local") {
+      values = {};
+    } else if (isMissingFile(error)) {
       throw new ConfigError(`缺少 ${path}:请复制 machine/machine.env.example 并填写`);
+    } else {
+      throw new ConfigError(`读不了 ${path}:${describeError(error)}`);
     }
-    throw new ConfigError(`读不了 ${path}:${describeError(error)}`);
   }
-  const values = await readEnvFile(path, signal);
-  const host = machineEnvValue(values, "GAME_HOST");
+  const host = hostOverride || machineEnvValue(values, "GAME_HOST");
+  if (host === "local") {
+    const platform = options.platform ?? process.platform;
+    if (platform !== "win32") {
+      throw new ConfigError(`本机模式只能在 Windows 游戏主机上运行,当前平台是 ${platform}`);
+    }
+    const root =
+      env.GAME_HOST_ROOT?.trim() || machineEnvValue(values, "GAME_HOST_ROOT") || "C:/ffpr";
+    return { mode: "local", host: "local", root };
+  }
   const user = machineEnvValue(values, "GAME_HOST_USER");
   const missing = [...(host ? [] : ["GAME_HOST"]), ...(user ? [] : ["GAME_HOST_USER"])];
   if (missing.length > 0) {
@@ -226,6 +266,7 @@ export async function loadMachine(
   // Missing means absent above; keep a check for the compiler.
   if (!host || !user) throw new ConfigError(`${path} 里缺少 GAME_HOST, GAME_HOST_USER`);
   return {
+    mode: "remote",
     host,
     user,
     key,
@@ -239,15 +280,23 @@ export async function loadMachine(
 }
 
 export function target(machine: Machine): string {
-  return `${machine.user}@${machine.host}`;
+  const remote = requireRemote(machine, "SSH 目标地址");
+  return `${remote.user}@${remote.host}`;
 }
 
 export function ssh(machine: Machine): string[] {
-  return [machine.sshCommand || "ssh", ...options(machine), target(machine)];
+  const remote = requireRemote(machine, "SSH");
+  return [remote.sshCommand || "ssh", ...options(remote), target(remote)];
 }
 
 export function scp(machine: Machine): string[] {
-  return ["scp", ...options(machine), "-r"];
+  const remote = requireRemote(machine, "SCP");
+  return ["scp", ...options(remote), "-r"];
+}
+
+function requireRemote(machine: Machine, operation: string): RemoteMachine {
+  if (machine.mode === "local") throw new ConfigError(`本机模式不支持 ${operation}`);
+  return machine;
 }
 
 export function psQuote(value: string): string {
@@ -302,17 +351,8 @@ export function sessionRequest(
   };
 }
 
-/** Run a PowerShell script on the game host; the SSH child is killed when the signal aborts. */
-export async function runPs(
-  machine: Machine,
-  script: string,
-  options: PsOptions = {},
-): Promise<ProcessResult> {
-  // The machine's policy is AllSigned; Bypass for this process lets our unsigned scripts
-  // run without changing the policy itself.
-  const command = [
-    ...ssh(machine),
-    "powershell",
+export function psCommand(machine: Machine, script: string): string[] {
+  const args = [
     "-NoProfile",
     "-NonInteractive",
     "-ExecutionPolicy",
@@ -320,9 +360,23 @@ export async function runPs(
     "-EncodedCommand",
     encodePs(script),
   ];
+  if (machine.mode === "local") return [machine.powerShellCommand || "powershell.exe", ...args];
+  return [...ssh(machine), "powershell", ...args];
+}
+
+/** Run PowerShell directly in local mode or over SSH in remote mode. */
+export async function runPs(
+  machine: Machine,
+  script: string,
+  options: PsOptions = {},
+): Promise<ProcessResult> {
+  // The machine's policy is AllSigned; Bypass for this process lets our unsigned scripts
+  // run without changing the policy itself.
+  const command = psCommand(machine, script);
   const result = await runProcess(command, {
     capture: options.capture === true,
     signal: options.signal,
+    windowsHide: machine.mode === "local",
   });
   const stderr = decodeClixml(result.stderr);
   if (stderr) process.stderr.write(stderr);
@@ -332,7 +386,7 @@ export async function runPs(
   return { ...result, stderr };
 }
 
-/** Run scp with the dedicated key. */
+/** Copy locally in local mode; run scp with the dedicated key in remote mode. */
 export async function runScp(
   machine: Machine,
   sources: string | readonly string[],
@@ -340,6 +394,9 @@ export async function runScp(
   options: Pick<RunOptions, "check" | "signal"> = {},
 ): Promise<ProcessResult> {
   const list = typeof sources === "string" ? [sources] : [...sources];
+  if (machine.mode === "local") {
+    return copyLocal(list, destination, options);
+  }
   const command = [...scp(machine), ...list, destination];
   return runProcess(command, {
     capture: true,
@@ -348,26 +405,54 @@ export async function runScp(
   });
 }
 
-/** Run a program on the game host's desktop through the logon-only scheduled task. */
+async function copyLocal(
+  sources: readonly string[],
+  destination: string,
+  options: Pick<RunOptions, "check" | "signal">,
+): Promise<ProcessResult> {
+  try {
+    for (const source of sources) await cp(source, destination, { recursive: true });
+    options.signal?.throwIfAborted();
+    return { stdout: "", stderr: "", returnCode: 0 };
+  } catch (error) {
+    options.signal?.throwIfAborted();
+    const stderr = `本地文件复制失败:${describeError(error)}`;
+    if (options.check === false) return { stdout: "", stderr, returnCode: 1 };
+    throw new CalledProcessError(1, ["本地文件复制", ...sources, destination], "", stderr);
+  }
+}
+
+/** Run a program on the game host's desktop, without SSH or schtasks in local mode. */
 export async function runInSession(
   machine: Machine,
   request: SessionRequest,
   timeout: number,
   signal?: AbortSignal,
 ): Promise<Json> {
+  const local = machine.mode === "local";
+  if (local) await requireDesktopSession(machine, signal);
   const session = `${machine.root}/session`;
   const body = JSON.stringify(request);
-  const taskName = machine.sessionTask || SESSION_TASK;
-  await runPs(
-    machine,
+  const requestPath = `${session}/${local ? `${request.id}.request.json` : "request.json"}`;
+  const writeRequest =
     `New-Item -ItemType Directory -Force ${psQuote(session)} | Out-Null\n` +
-      `[IO.File]::WriteAllText(${psQuote(session + "/request.json")}, ${psQuote(body)}, ` +
-      "(New-Object Text.UTF8Encoding $false))\n" +
-      // schtasks.exe, not Start-ScheduledTask: CIM is denied to ffpr's network logon.
-      `schtasks.exe /run /tn ${psQuote(taskName)} | Out-Null\n` +
-      "if ($LASTEXITCODE) { throw '触发计划任务失败:还没注册,或者没有授权给这个账号' }",
-    { signal },
-  );
+    `[IO.File]::WriteAllText(${psQuote(requestPath)}, ${psQuote(body)}, ` +
+    "(New-Object Text.UTF8Encoding $false))\n";
+  if (local) {
+    await runPs(machine, writeRequest, { signal });
+    signal?.throwIfAborted();
+    await startHidden(localSessionCommand(machine, requestPath));
+  } else {
+    const taskName = machine.sessionTask || SESSION_TASK;
+    await runPs(
+      machine,
+      writeRequest +
+        // schtasks.exe, not Start-ScheduledTask: CIM is denied to ffpr's network logon.
+        `schtasks.exe /run /tn ${psQuote(taskName)} | Out-Null\n` +
+        "if ($LASTEXITCODE) { throw '触发计划任务失败:还没注册,或者没有授权给这个账号' }",
+      { signal },
+    );
+  }
   const statusPath = psQuote(`${session}/${request.id}.status.json`);
   const deadline = performance.now() + timeout * 1000;
   // `refused` is the start script's answer when another game is still open (task 31); without it
@@ -390,7 +475,79 @@ export async function runInSession(
     }
     await sleep(2000, signal);
   }
-  throw new TimeoutError("等待超时:游戏主机上可能没有登录桌面,或者还没注册计划任务");
+  throw new TimeoutError(
+    local
+      ? "等待超时:本机会话脚本没有完成请求,请检查交互桌面会话"
+      : "等待超时:游戏主机上可能没有登录桌面,或者还没注册计划任务",
+  );
+}
+
+export function localSessionCommand(machine: LocalMachine, requestPath: string): string[] {
+  return [
+    machine.powerShellCommand || "powershell.exe",
+    "-NoProfile",
+    "-NonInteractive",
+    "-ExecutionPolicy",
+    "Bypass",
+    "-WindowStyle",
+    "Hidden",
+    "-File",
+    `${machine.root}/deploy/laptop/run-in-session.ps1`,
+    "-Request",
+    requestPath,
+  ];
+}
+
+const DESKTOP_SESSIONS = new WeakMap<LocalMachine, Promise<void>>();
+
+async function requireDesktopSession(machine: LocalMachine, signal?: AbortSignal): Promise<void> {
+  let checking = DESKTOP_SESSIONS.get(machine);
+  if (checking === undefined) {
+    checking = checkDesktopSession(machine, signal);
+    DESKTOP_SESSIONS.set(machine, checking);
+  }
+  try {
+    await checking;
+  } catch (error) {
+    if (DESKTOP_SESSIONS.get(machine) === checking) DESKTOP_SESSIONS.delete(machine);
+    throw error;
+  }
+}
+
+async function checkDesktopSession(machine: LocalMachine, signal?: AbortSignal): Promise<void> {
+  const output = (
+    await runPs(machine, "(Get-Process -Id $PID).SessionId", { capture: true, signal })
+  ).stdout.trim();
+  if (!/^\d+$/.test(output)) {
+    throw new ConfigError("本机模式会话检查失败:PowerShell 没有返回有效的 SessionId");
+  }
+  if (Number(output) === 0) {
+    throw new ConfigError(
+      "本机模式必须运行在交互桌面会话里,当前 SessionId=0;请通过计划任务在桌面会话里运行,例如 AGP 的 run.sh --session",
+    );
+  }
+}
+
+function startHidden(command: readonly string[]): Promise<void> {
+  return new Promise<void>((resolve, reject) => {
+    const [executable, ...args] = command;
+    if (!executable) {
+      reject(new Error("命令是空的"));
+      return;
+    }
+    const child = spawn(executable, args, {
+      detached: true,
+      stdio: "ignore",
+      windowsHide: true,
+    });
+    child.once("error", (error) => {
+      reject(new Error(`启动本机会话脚本失败:${describeError(error)}`, { cause: error }));
+    });
+    child.once("spawn", () => {
+      child.unref();
+      resolve();
+    });
+  });
 }
 
 /** Create the root and limit it to SYSTEM, Administrators, us and the desktop user. */
@@ -483,7 +640,7 @@ export async function launch(
  * WarnWeakCrypto=no: Windows OpenSSH 9.5 offers no post-quantum key exchange, and the warning
  * about it would otherwise precede every command. ControlMaster: reuse one connection for a few
  * minutes; the pilot sends many commands. */
-function options(machine: Machine): string[] {
+function options(machine: RemoteMachine): string[] {
   return [
     "-i",
     machine.key,
@@ -515,6 +672,7 @@ function runProcess(command: readonly string[], options: RunOptions = {}): Promi
       stdio: ["ignore", options.capture === true ? "pipe" : "inherit", "pipe"],
       env: options.env,
       signal: options.signal,
+      windowsHide: options.windowsHide,
     });
     const stdout: Buffer[] = [];
     const stderr: Buffer[] = [];

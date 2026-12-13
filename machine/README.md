@@ -29,6 +29,25 @@ bash machine/check-scripts.sh  # 检查所有 .ps1/.psm1 的 UTF-8 BOM 和语法
 
 所有 `.ps1`、`.psm1` 都保存为带 BOM 的 UTF-8。修改时请保持这个编码,否则 Windows PowerShell 5.1 会把中文读成乱码。
 
+## 在游戏主机本机运行
+
+AGP 在游戏主机上直接启动 FFPR 模块时,设置 `FFPR_GAME_HOST=local`,不再经过 SSH。也可以在
+`machine.env` 里写 `GAME_HOST=local`;环境变量优先。本机模式不要求 `machine.env` 存在,也不读取
+`GAME_HOST_USER` 或 SSH 密钥。根目录取环境变量 `GAME_HOST_ROOT`,其次是 `machine.env` 里的同名字段,
+默认 `C:/ffpr`。本机模式只能在 Windows 上使用。
+
+桥插件地址默认是 `http://127.0.0.1:<该作端口>`。令牌先取环境变量 `BRIDGE_TOKEN`;没有时读
+`<GAME_HOST_ROOT>/bridge.json` 的 `token` 字段(同一个文件还给桥插件和试玩助手提供 `listen`、
+`allow` 配置),不读开发机的 `secrets.env`。令牌不写进仓库或错误信息。
+
+进程必须已经运行在交互桌面会话里,因为试玩助手需要操作桌面。模块会检查自己的 `SessionId`;
+会话 0 会直接报错,应通过计划任务进入桌面会话,例如使用 AGP 的 `run.sh --session`。检查结果在进程内缓存。
+
+本机模式的 `runInSession` **不调用 `schtasks /run`**:`FFPR-Agent-Session` 计划任务已经用于运行
+`agp.exe`,再次触发不会得到第二个实例。它改为写入 `session/<id>.request.json`,直接隐藏启动
+`run-in-session.ps1 -Request <路径>`;计划任务仍使用默认的 `request.json`,两边不会争写同一个文件。
+状态文件、`wait`、超时和 `refused` 的处理与 SSH 模式相同。本机模式的文件复制直接使用本地路径。
+
 ## 不弹窗口(2026-10-29)
 
 Windows 11 的默认终端是 Windows Terminal，它不认 `powershell.exe -WindowStyle Hidden`。所以以前

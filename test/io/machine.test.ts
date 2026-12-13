@@ -14,10 +14,13 @@ import {
   encodePs,
   launch,
   loadMachine,
+  localSessionCommand,
+  psCommand,
   psQuote,
   reasonOf,
   runInSession,
   runPs,
+  runScp,
   scp,
   secureRootScript,
   sessionRequest,
@@ -140,6 +143,164 @@ void test("loadMachine reports a missing file and missing machine.env fields", a
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+void test("loadMachine selects local mode from the environment without a machine.env or SSH settings", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "ffpr-game-host-local-"));
+  try {
+    const missing = join(directory, "missing.env");
+    const machine = await loadMachine(missing, undefined, {
+      platform: "win32",
+      env: { FFPR_GAME_HOST: "local", GAME_HOST_ROOT: "D:/games" },
+    });
+    assert.equal(machine.mode, "local");
+    assert.equal(machine.host, "local");
+    assert.equal(machine.root, "D:/games");
+    assert.equal(machine.user, undefined);
+    assert.equal(machine.key, undefined);
+    assert.throws(() => ssh(machine), /本机模式不支持 SSH/);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+void test("loadMachine accepts GAME_HOST=local in machine.env and environment values win", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "ffpr-game-host-local-"));
+  try {
+    const path = join(directory, "machine.env");
+    await writeFile(path, "GAME_HOST=local\nGAME_HOST_ROOT=C:/from-file\n", "utf8");
+    const fromFile = await loadMachine(path, undefined, { platform: "win32", env: {} });
+    assert.equal(fromFile.mode, "local");
+    assert.equal(fromFile.root, "C:/from-file");
+    const fromEnvironment = await loadMachine(path, undefined, {
+      platform: "win32",
+      env: { FFPR_GAME_HOST: "local", GAME_HOST_ROOT: "C:/from-environment" },
+    });
+    assert.equal(fromEnvironment.mode, "local");
+    assert.equal(fromEnvironment.root, "C:/from-environment");
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+void test("loadMachine rejects local mode on non-Windows platforms", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "ffpr-game-host-local-"));
+  try {
+    await assert.rejects(
+      loadMachine(join(directory, "missing.env"), undefined, {
+        platform: "linux",
+        env: { FFPR_GAME_HOST: "local" },
+      }),
+      /本机模式只能在 Windows 游戏主机上运行.*linux/,
+    );
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+void test("psCommand starts local PowerShell directly with the same encoded prelude", () => {
+  const machine = {
+    mode: "local",
+    host: "local",
+    root: "C:/ffpr",
+  } as const;
+  const script = "Write-Output '本机'";
+  assert.deepEqual(psCommand(machine, script), [
+    "powershell.exe",
+    "-NoProfile",
+    "-NonInteractive",
+    "-ExecutionPolicy",
+    "Bypass",
+    "-EncodedCommand",
+    encodePs(script),
+  ]);
+  assert.ok(!psCommand(machine, script).includes("ssh"));
+});
+
+void test("runInSession writes a unique local request and starts the script without schtasks", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "ffpr-local-session-"));
+  try {
+    const log = await useFakeSsh(directory, [
+      { stdout: "1\n" },
+      { stdout: "" },
+      { stdout: '{"state":"done","ok":true}' },
+      { stdout: '{"state":"done","ok":true}' },
+    ]);
+    const machine = {
+      mode: "local",
+      host: "local",
+      root: "C:/ffpr",
+      powerShellCommand: FAKE_SSH,
+    } as const;
+    const request = sessionRequest("powershell.exe", ["-NoProfile"], null, true);
+    const status = await runInSession(machine, request, 5);
+    assert.equal(status.state, "done");
+    await waitForSshCalls(log, 4);
+    const calls = await readSshLog(log);
+    const scripts = calls.map((call) => {
+      const index = call.args.indexOf("-EncodedCommand");
+      if (index < 0) return "";
+      return Buffer.from(call.args[index + 1] ?? "", "base64").toString("utf16le");
+    });
+    assert.ok(scripts[0]?.includes("(Get-Process -Id $PID).SessionId"));
+    const requestPath = `C:/ffpr/session/${request.id}.request.json`;
+    assert.ok(scripts[1]?.includes(requestPath));
+    assert.ok(scripts[1]?.includes(JSON.stringify(request).replaceAll("'", "''")));
+    assert.ok(scripts.every((script) => !script.includes("schtasks")));
+    const launcher = calls.find((call) => call.args.includes("-File"));
+    assert.ok(launcher);
+    assert.deepEqual(launcher.args, localSessionCommand(machine, requestPath).slice(1));
+    assert.ok(launcher.args.includes("Hidden"));
+    assert.ok(!launcher.args.includes("schtasks"));
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+void test("runScp copies files directly in local mode", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "ffpr-local-copy-"));
+  try {
+    const source = join(directory, "source");
+    const destination = join(directory, "destination");
+    await writeFile(source, "自编截图占位\n", "utf8");
+    const result = await runScp(
+      { mode: "local", host: "local", root: "C:/ffpr" },
+      source,
+      destination,
+    );
+    assert.equal(result.returnCode, 0);
+    assert.equal(await readFile(destination, "utf8"), "自编截图占位\n");
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+void test("runInSession rejects session zero before writing a local request", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "ffpr-local-session-"));
+  try {
+    const log = await useFakeSsh(directory, [{ stdout: "0\n" }]);
+    const machine = {
+      mode: "local",
+      host: "local",
+      root: "C:/ffpr",
+      powerShellCommand: FAKE_SSH,
+    } as const;
+    await assert.rejects(
+      runInSession(machine, sessionRequest("powershell.exe", [], null, false), 5),
+      /SessionId=0.*run\.sh --session/,
+    );
+    assert.equal((await readSshLog(log)).length, 1);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+async function waitForSshCalls(path: string, count: number): Promise<void> {
+  const deadline = Date.now() + 5000;
+  while ((await readSshLog(path)).length < count) {
+    if (Date.now() > deadline) throw new Error("本机 PowerShell 假进程没有记录完整调用");
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+}
 
 function withHome(values: readonly string[]): string[] {
   return values.map((value) => value.replace("<home>", homedir()));
