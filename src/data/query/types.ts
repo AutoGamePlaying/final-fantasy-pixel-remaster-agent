@@ -25,6 +25,7 @@ import type {
   WorldEncounterGroup,
   WorldEncounters,
 } from "../export/types.ts";
+import type { NpcDoorOpener } from "../script/npc-doors.ts";
 import type { TriggerMode } from "../script/triggers.ts";
 
 export type {
@@ -317,5 +318,7 @@ export interface GameData {
   readonly characters: readonly GameCharacter[];
   readonly characterGrowth: readonly CharacterGrowthRow[];
   readonly characterExperience: readonly CharacterExperienceRow[];
+  /** Doors opened by a unique same-map NPC script, derived at load time from map scripts. */
+  readonly npcDoorOpeners?: readonly NpcDoorOpener[];
   readonly indexes: GameDataIndexes;
 }

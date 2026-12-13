@@ -506,9 +506,14 @@ export function checkChoiceStation(
     pushProblem(context, "退回", location, `${node.scriptName} 里没有 Select，选项站没有可选项。`);
     return;
   }
+  // Select(0) or omitted mode is the engine's ordinary 2-option yes/no prompt (0/1). Scripts
+  // often branch only on `MessageSelection == 1` and fall through for 0, so `sites.values` alone
+  // omits 0 (e.g. FF5 map 31 `sc_npc_20011_1_1`).
   const mode = choices.reduce((largest, effect) => {
-    if (effect.effect.kind !== "choice" || effect.effect.mode === undefined) return largest;
-    return Math.max(largest, effect.effect.mode);
+    if (effect.effect.kind !== "choice") return largest;
+    const count =
+      effect.effect.mode === undefined || effect.effect.mode === 0 ? 2 : effect.effect.mode;
+    return Math.max(largest, count);
   }, 0);
   const sites = selectionSites(node);
   const allowed = mode > 0 ? Array.from({ length: mode }, (_, index) => index) : [...sites.values];

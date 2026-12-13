@@ -9,12 +9,32 @@ import {
   cellKey,
   jumpMoves,
   jumpStand,
+  layeredGrid,
+  layeredRouteAvoiding,
+  npcDoorOpenersForMap,
   type Cell,
   type GameData,
+  type LayeredGrid,
   type MapJump,
+  type NpcDoorOpener,
 } from "../../data/index.ts";
-import { createGameClient, type GameIO, type Position } from "../../io/index.ts";
+import { createGameClient, type GameEntity, type GameIO, type Position } from "../../io/index.ts";
+import {
+  CONFIRM_AFTER_MS,
+  confirmAgain,
+  faceAndConfirm,
+  pressConfirm,
+  standCandidates,
+} from "../interact/stands.ts";
+import {
+  advanceStory,
+  chooseOption,
+  type ChoiceResult,
+  type StoryChoice,
+  type StoryOutcome,
+} from "../story/index.ts";
 import { planCell } from "./plan.ts";
+import { clearBlockedSteps, layeredCuts } from "./session.ts";
 import type { MoveSession, MoveStep } from "./types.ts";
 
 /** 149: a timer-start chain waits for a SetTimer plus several chained jump stones; 8 s was tight. */
@@ -71,6 +91,46 @@ export interface OpenCounterOptions {
   readonly walkTo?: (spot: Cell) => Promise<boolean>;
   readonly say?: (line: string) => void;
 }
+
+export interface NpcDoorOpenedEvent {
+  readonly kind: "npc-door-opened";
+  readonly mapId: number;
+  readonly door: { readonly entityId: number; readonly cell: Cell; readonly name: string };
+  readonly npc: { readonly entityId: number; readonly cell: Cell; readonly name: string };
+  readonly scriptName: string;
+  readonly choiceIndex: number | null;
+  readonly choiceText: string | null;
+  readonly detail: string;
+}
+
+export interface OpenNpcDoorOptions extends OpenCounterOptions {
+  /** Closest reachable cell from the blocked plan, to confirm the door blocks progress. */
+  readonly closest?: Cell | null;
+  /** Story paging seam; defaults to `skills/story.advanceStory`. */
+  readonly story?: (io: GameIO) => Promise<StoryOutcome>;
+  /** Choice selection seam; defaults to `skills/story.chooseOption`. */
+  readonly choose?: (io: GameIO, option: number | string) => Promise<ChoiceResult>;
+}
+
+export type OpenNpcDoorResult =
+  | { readonly kind: "none" }
+  | {
+      readonly kind: "opened";
+      readonly door: Cell;
+      readonly event: NpcDoorOpenedEvent;
+      readonly detail: string;
+    }
+  | {
+      readonly kind: "interrupted";
+      readonly stop: string;
+      readonly detail: string;
+      readonly choice?: StoryChoice;
+    }
+  | {
+      readonly kind: "failed";
+      readonly door: Cell;
+      readonly detail: string;
+    };
 
 const FACING: readonly (readonly [number, number, string])[] = [
   [0, -1, "Up"],
@@ -296,6 +356,360 @@ export function counterCells(session: MoveSession, mapId: number): Cell[] {
 
 function manhattan(left: Cell, right: Cell): number {
   return Math.abs(left[0] - right[0]) + Math.abs(left[1] - right[1]);
+}
+
+function errorText(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+function doorEntityMatches(entity: GameEntity, door: NpcDoorOpener["door"]): boolean {
+  if (entity.active === false || entity.cell === null || !sameCell(entity.cell, door.cell)) {
+    return false;
+  }
+  if (entity.id !== null) return entity.id === door.entityId;
+  return entity.name === null || entity.name === door.name;
+}
+
+function uniqueNpcDoorOpeners(openers: readonly NpcDoorOpener[]): NpcDoorOpener[] {
+  const byDoor = new Map<string, NpcDoorOpener[]>();
+  for (const opener of openers) {
+    const key = `${opener.door.entityId}:${cellKey(opener.door.cell[0], opener.door.cell[1])}`;
+    const group = byDoor.get(key) ?? [];
+    group.push(opener);
+    byDoor.set(key, group);
+  }
+  const unique: NpcDoorOpener[] = [];
+  for (const group of byDoor.values()) {
+    const first = group[0];
+    if (first === undefined) continue;
+    const agrees = group.every(
+      (entry) =>
+        entry.npc.entityId === first.npc.entityId &&
+        entry.scriptId === first.scriptId &&
+        entry.choiceIndex === first.choiceIndex &&
+        entry.choiceCount === first.choiceCount,
+    );
+    if (agrees) unique.push(first);
+  }
+  return unique;
+}
+
+function gridWithOpenDoors(
+  base: LayeredGrid,
+  here: Cell,
+  openDoors: ReadonlySet<string>,
+): LayeredGrid {
+  const byRow = new Map<number, Set<number>>();
+  for (const key of openDoors) {
+    const comma = key.indexOf(",");
+    const x = Number(key.slice(0, comma));
+    const y = Number(key.slice(comma + 1));
+    const cols = byRow.get(y) ?? new Set<number>();
+    cols.add(x);
+    byRow.set(y, cols);
+  }
+  const heights = new Map<number, readonly string[]>();
+  for (const [z, rows] of base.heights) {
+    heights.set(
+      z,
+      rows.map((row, y) => {
+        const cols = byRow.get(y);
+        if (cols === undefined) return row;
+        return Array.from({ length: row.length }, (_, x) =>
+          cols.has(x) ? "0" : (row[x] ?? "0"),
+        ).join("");
+      }),
+    );
+  }
+  const blocked = new Set<string>();
+  for (const key of base.blocked) {
+    if (!openDoors.has(key)) blocked.add(key);
+  }
+  return {
+    ...base,
+    center: here,
+    heights,
+    blocked,
+  };
+}
+
+function cutsExcludingDoors(
+  cuts: ReadonlyMap<number, ReadonlySet<string>>,
+  openDoors: ReadonlySet<string>,
+): Map<number, ReadonlySet<string>> {
+  const filtered = new Map<number, ReadonlySet<string>>();
+  for (const [layer, edges] of cuts) {
+    const kept = new Set<string>();
+    for (const edge of edges) {
+      const arrow = edge.indexOf(">");
+      const toKey = arrow >= 0 ? edge.slice(arrow + 1) : "";
+      if (!openDoors.has(toKey)) kept.add(edge);
+    }
+    if (kept.size > 0) filtered.set(layer, kept);
+  }
+  return filtered;
+}
+
+function blockingNpcDoorOpener(options: OpenNpcDoorOptions): NpcDoorOpener | null {
+  const openers = uniqueNpcDoorOpeners(npcDoorOpenersForMap(options.data, options.mapId));
+  if (openers.length === 0) return null;
+  const live = options.session.liveGrids.get(options.mapId);
+  if (live === undefined) return null;
+  const activeUntried = openers.filter(
+    (opener) =>
+      options.tried?.has(cellKey(opener.door.cell[0], opener.door.cell[1])) !== true &&
+      live.entities.some((entity) => doorEntityMatches(entity, opener.door)),
+  );
+  if (activeUntried.length === 0) return null;
+  const baseGrid = live.grid ?? (live.collision !== null ? layeredGrid(live.collision, []) : null);
+  if (baseGrid === null) return null;
+
+  const openerByCell = new Map<string, NpcDoorOpener>();
+  for (const opener of activeUntried) {
+    const key = cellKey(opener.door.cell[0], opener.door.cell[1]);
+    if (!openerByCell.has(key)) openerByCell.set(key, opener);
+  }
+  const openKeys = new Set(openerByCell.keys());
+  const unblocked = gridWithOpenDoors(baseGrid, options.here, openKeys);
+  const cuts = cutsExcludingDoors(layeredCuts(options.session, options.mapId), openKeys);
+  const route = layeredRouteAvoiding(unblocked, options.goal, new Set(), cuts);
+  const last = route.path[route.path.length - 1];
+  if (last === undefined) return null;
+  const end: Cell = [last[0], last[1]];
+  const reachesGoal = sameCell(end, options.goal);
+  const improvesClosest =
+    options.closest !== undefined &&
+    options.closest !== null &&
+    manhattan(end, options.goal) < manhattan(options.closest, options.goal);
+  if (!reachesGoal && !improvesClosest) return null;
+  for (const [x, y] of route.path) {
+    const hit = openerByCell.get(cellKey(x, y));
+    if (hit !== undefined) return hit;
+  }
+  return null;
+}
+
+async function readLiveEntities(
+  io: GameIO,
+  fallback: readonly GameEntity[],
+): Promise<readonly GameEntity[]> {
+  try {
+    return (await createGameClient(io).entities("All", 600)).entities;
+  } catch {
+    return fallback;
+  }
+}
+
+async function isDoorStillActive(io: GameIO, door: NpcDoorOpener["door"]): Promise<boolean> {
+  try {
+    const entities = (await createGameClient(io).entities("All", 600)).entities;
+    return entities.some((entity) => doorEntityMatches(entity, door));
+  } catch {
+    return true;
+  }
+}
+
+function npcDoorSummary(mapId: number, opener: NpcDoorOpener, choiceText: string | null): string {
+  const head =
+    `开地图 ${mapId} 门「${opener.door.name}」${cellText(opener.door.cell)}：` +
+    `与 ${opener.npc.name}（实体 ${opener.npc.entityId}，${cellText(opener.npc.cell)}）对话`;
+  if (opener.choiceIndex !== null && choiceText !== null) {
+    return `${head}，按脚本 ${opener.scriptName} 选第 ${opener.choiceIndex} 项「${choiceText}」`;
+  }
+  return `${head}（脚本 ${opener.scriptName}，无选项）`;
+}
+
+async function finishNpcDoorChoice(
+  io: GameIO,
+  opener: NpcDoorOpener,
+  choice: StoryChoice,
+  options: OpenNpcDoorOptions,
+  pageStory: (game: GameIO) => Promise<StoryOutcome>,
+): Promise<OpenNpcDoorResult> {
+  const optionsText = choice.options.join("、") || "(空)";
+  if (opener.choiceIndex === null) {
+    const detail =
+      `找 ${opener.npc.name}（实体 ${opener.npc.entityId}）开门「${opener.door.name}」` +
+      `${cellText(opener.door.cell)} 时脚本 ${opener.scriptName} 没有选项，却出现选项（${optionsText}），停下`;
+    options.say?.(`  ${detail}`);
+    return { kind: "interrupted", stop: "choice", choice, detail };
+  }
+  if (
+    (opener.choiceCount !== null && choice.options.length !== opener.choiceCount) ||
+    opener.choiceIndex < 0 ||
+    opener.choiceIndex >= choice.options.length
+  ) {
+    const detail =
+      `找 ${opener.npc.name}（实体 ${opener.npc.entityId}）开门「${opener.door.name}」` +
+      `${cellText(opener.door.cell)} 时选项个数与脚本 ${opener.scriptName} 对不上` +
+      `（脚本预期 ${opener.choiceCount ?? "?"} 项，实际 ${choice.options.length} 项：${optionsText}），停下`;
+    options.say?.(`  ${detail}`);
+    return { kind: "interrupted", stop: "choice", choice, detail };
+  }
+  const choose = options.choose ?? chooseOption;
+  let chosen: ChoiceResult;
+  try {
+    chosen = await choose(io, opener.choiceIndex);
+  } catch (error) {
+    const detail =
+      `找 ${opener.npc.name} 开门「${opener.door.name}」按数据选第 ${opener.choiceIndex} 项失败：` +
+      errorText(error);
+    options.say?.(`  ${detail}`);
+    return { kind: "interrupted", stop: "choice", choice, detail };
+  }
+  const detail = npcDoorSummary(options.mapId, opener, chosen.option);
+  options.say?.(`  ${detail}`);
+  const after = await pageStory(io);
+  if (after.stop === "choice") {
+    const secondDetail = `${detail}；之后又出现选项（${after.choice.options.join("、") || "(空)"}），停下`;
+    options.say?.(`  ${secondDetail}`);
+    return { kind: "interrupted", stop: "choice", choice: after.choice, detail: secondDetail };
+  }
+  if (after.stop !== "free") {
+    return {
+      kind: "interrupted",
+      stop: after.stop,
+      detail: `${detail}；后续对话停在 ${after.stop}`,
+    };
+  }
+  // A newly hidden counter/door can keep keys briefly while animating; let it settle before replan.
+  await io.sleep(350);
+  clearBlockedSteps(options.session, options.mapId);
+  return {
+    kind: "opened",
+    door: opener.door.cell,
+    detail,
+    event: {
+      kind: "npc-door-opened",
+      mapId: options.mapId,
+      door: opener.door,
+      npc: {
+        entityId: opener.npc.entityId,
+        cell: opener.npc.cell,
+        name: opener.npc.name,
+      },
+      scriptName: opener.scriptName,
+      choiceIndex: opener.choiceIndex,
+      choiceText: chosen.option,
+      detail,
+    },
+  };
+}
+
+/**
+ * 12-13 (task 107, live FF5 map 31 Beginner's Hall): when a route is blocked by a solid door
+ * whose unique same-map NPC opener is known from script data, talk to that NPC (reusing
+ * `skills/interact`'s `RelayInteraction` stand-cell and `faceAndConfirm` logic) and select the
+ * script-derived option instead of pressing the counter blindly. Unexpected or mismatched choices
+ * are handed back unanswered.
+ */
+export async function openNpcDoorBlock(
+  io: GameIO,
+  options: OpenNpcDoorOptions,
+): Promise<OpenNpcDoorResult> {
+  const opener = blockingNpcDoorOpener(options);
+  if (opener === null) return { kind: "none" };
+
+  // Mark every door cell opened by this NPC script as tried so each door is attempted once per
+  // move and the legacy counter-press fallback does not press these doors afterwards.
+  for (const row of npcDoorOpenersForMap(options.data, options.mapId)) {
+    if (row.npc.entityId === opener.npc.entityId && row.scriptId === opener.scriptId) {
+      options.tried?.add(cellKey(row.door.cell[0], row.door.cell[1]));
+    }
+  }
+  options.tried?.add(cellKey(opener.door.cell[0], opener.door.cell[1]));
+
+  const liveEntities = await readLiveEntities(
+    io,
+    options.session.liveGrids.get(options.mapId)?.entities ?? [],
+  );
+  const exits = new Set(
+    options.data.exits
+      .filter((exit) => exit.mapId === options.mapId)
+      .map((exit) => `${exit.cell[0]},${exit.cell[1]}`),
+  );
+  const candidates = standCandidates(
+    opener.npc.cell,
+    options.here,
+    liveEntities,
+    "adjacent",
+    opener.npc.acceptActionDirection,
+    exits,
+  );
+  const pageStory = options.story ?? advanceStory;
+  let currentHere = options.here;
+
+  for (const candidate of candidates) {
+    if (!sameCell(candidate.spot, currentHere)) {
+      if (options.walkTo === undefined) continue;
+      if (!(await options.walkTo(candidate.spot))) continue;
+      currentHere = candidate.spot;
+    }
+    options.say?.(
+      `  被门「${opener.door.name}」${cellText(opener.door.cell)} 挡住，` +
+        `按数据找 ${opener.npc.name}（实体 ${opener.npc.entityId}，${cellText(opener.npc.cell)}，` +
+        `脚本 ${opener.scriptName}）对话（${cellText(candidate.spot)} ${candidate.note}朝${candidate.facing ?? "原方向"}）`,
+    );
+
+    for (let attempt = 1; attempt <= 2; attempt += 1) {
+      if (attempt === 1 && candidate.facing !== null) {
+        const faced = await faceAndConfirm(io, candidate.facing);
+        if (faced.kind === "failed") break;
+      } else if (attempt === 2) {
+        const again = await confirmAgain(io);
+        if (again.kind === "failed") break;
+      } else {
+        const pressed = await pressConfirm(io);
+        if (!pressed.ok) break;
+        await io.sleep(CONFIRM_AFTER_MS);
+      }
+
+      const outcome = await pageStory(io);
+      if (outcome.stop === "choice") {
+        return await finishNpcDoorChoice(io, opener, outcome.choice, options, pageStory);
+      }
+      if (outcome.stop !== "free") {
+        return {
+          kind: "interrupted",
+          stop: outcome.stop,
+          detail:
+            `找 ${opener.npc.name}（实体 ${opener.npc.entityId}）开门「${opener.door.name}」时` +
+            `对话停在 ${outcome.stop}`,
+        };
+      }
+      if (outcome.pages > 0 || !(await isDoorStillActive(io, opener.door))) {
+        const detail = npcDoorSummary(options.mapId, opener, null);
+        options.say?.(`  ${detail}`);
+        await io.sleep(350);
+        clearBlockedSteps(options.session, options.mapId);
+        return {
+          kind: "opened",
+          door: opener.door.cell,
+          detail,
+          event: {
+            kind: "npc-door-opened",
+            mapId: options.mapId,
+            door: opener.door,
+            npc: {
+              entityId: opener.npc.entityId,
+              cell: opener.npc.cell,
+              name: opener.npc.name,
+            },
+            scriptName: opener.scriptName,
+            choiceIndex: null,
+            choiceText: null,
+            detail,
+          },
+        };
+      }
+    }
+  }
+
+  const detail =
+    `门「${opener.door.name}」${cellText(opener.door.cell)} 的开门 NPC ` +
+    `${opener.npc.name}（实体 ${opener.npc.entityId}，${cellText(opener.npc.cell)}）没有能对话的站位`;
+  options.say?.(`  ${detail}`);
+  return { kind: "failed", door: opener.door.cell, detail };
 }
 
 /**

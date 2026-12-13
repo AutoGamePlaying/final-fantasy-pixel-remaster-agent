@@ -12,6 +12,7 @@ import type {
   MonsterReward,
   WorldEncounters,
 } from "../export/index.ts";
+import type { NpcDoorOpener } from "../script/npc-doors.ts";
 import { triggerBasisOfPoint, triggerModeOfPoint } from "../script/triggers.ts";
 import type {
   CellObjects,
@@ -322,6 +323,7 @@ export function buildIndexes(
     grids: new Map(),
     areas: new Map(),
   },
+  npcDoorOpeners: readonly NpcDoorOpener[] = [],
 ): GameData {
   const staticMaps = new Map<number, (typeof staticTables.maps)[number][]>();
   for (const map of staticTables.maps) add(staticMaps, map.id, map);
@@ -419,6 +421,7 @@ export function buildIndexes(
     characters: exported.characters?.characters ?? [],
     characterGrowth: exported.characters?.growth ?? [],
     characterExperience: exported.characters?.experience ?? [],
+    npcDoorOpeners,
     indexes,
   };
 }

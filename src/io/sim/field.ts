@@ -6,8 +6,11 @@
  */
 
 import {
+  actionDirectionAllows,
+  actionSideOfFacing,
   collisionSnapshotFromMap,
   mapLayerAt,
+  npcDoorOpenersForMap,
   type CellTuple,
   type ExitLanding,
   type FlagGraph,
@@ -178,11 +181,22 @@ export function collisionReply(state: GameState, repository: GameRepository): Re
 export function entitiesReply(state: GameState, repository: GameRepository): Reply {
   const snapshot = state.snapshot();
   const map = repository.map(snapshot.position.mapId);
-  const entities = map === null ? [] : mapEntities(state, map);
+  const entities = map === null ? [] : mapEntities(state, map, repository);
   return { ok: true, entities: { total: entities.length, entities } };
 }
 
-function mapEntities(state: GameState, map: GameMap): Record<string, unknown>[] {
+const RELAY_DIRECTIONS: readonly (readonly [number, number, Facing])[] = [
+  [0, -1, "Down"],
+  [0, 1, "Up"],
+  [-1, 0, "Right"],
+  [1, 0, "Left"],
+];
+
+function mapEntities(
+  state: GameState,
+  map: GameMap,
+  repository: GameRepository,
+): Record<string, unknown>[] {
   const layerOf = (cell: CellTuple): number | null => {
     const height = mapLayerAt(map, cell);
     return height === null ? null : height + 9;
@@ -269,7 +283,52 @@ function mapEntities(state: GameState, map: GameMap): Record<string, unknown>[] 
   for (const layer of map.toLayers) {
     entities.push({ ...base("ToLayer", "换层", layer.cell), layer: layer.layer });
   }
+  appendCounterRelays(state, map, repository, entities, base);
   return entities;
+}
+
+/**
+ * 12-13 (task 108): the real game places `RelayInteraction` (object_type=16) on counter tiles in
+ * front of shopkeepers and counter NPCs (e.g. FF5 map 31 (9,11) before NPC #8), which is not
+ * exported in `knowledge` maps. Expose matching counter cells here so `skills/interact` picks the
+ * across-counter stand cell first instead of walking into the counter wall.
+ */
+function appendCounterRelays(
+  state: GameState,
+  map: GameMap,
+  repository: GameRepository,
+  entities: Record<string, unknown>[],
+  base: (kind: string, name: string, cell: CellTuple) => Record<string, unknown>,
+): void {
+  const occupied = new Set<string>();
+  for (const entity of entities) {
+    const cell = entity.cell;
+    if (Array.isArray(cell) && cell.length === 2) occupied.add(`${cell[0]},${cell[1]}`);
+  }
+  const openerNpcIds = new Set(
+    npcDoorOpenersForMap(repository.gameData(), map.id).map((opener) => opener.npc.entityId),
+  );
+  const added = new Set<string>();
+  for (const npc of map.npcs) {
+    const runtime = npc.entityId === null ? null : state.entityState(map.id, npc.entityId);
+    if (runtime?.active === false) continue;
+    const isCounterNpc =
+      npc.shopId !== null || (npc.entityId !== null && openerNpcIds.has(npc.entityId));
+    if (!isCounterNpc) continue;
+    const npcCell = runtime?.cell ?? npc.spawnCell ?? npc.cell;
+    if (npcCell[0] < 0 || npcCell[1] < 0) continue;
+    for (const [dx, dy, facing] of RELAY_DIRECTIONS) {
+      if (!actionDirectionAllows(npc.acceptActionDirection, actionSideOfFacing(facing))) continue;
+      const mid: CellTuple = [npcCell[0] + dx, npcCell[1] + dy];
+      const key = `${mid[0]},${mid[1]}`;
+      if (occupied.has(key) || added.has(key)) continue;
+      if (repository.canWalk(map.id, mid, null, state).walkable) continue;
+      const beyond: CellTuple = [npcCell[0] + dx * 2, npcCell[1] + dy * 2];
+      if (!repository.canWalk(map.id, beyond, null, state).walkable) continue;
+      added.add(key);
+      entities.push({ ...base("RelayInteraction", "RelayInteraction", mid), id: null, script: 0 });
+    }
+  }
 }
 
 export function cellsReply(state: GameState, repository: GameRepository, fields: Reply): Reply {

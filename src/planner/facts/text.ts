@@ -69,6 +69,19 @@ function mapLine(map: ChapterMapFacts): string[] {
   }
   for (const door of map.doors) {
     const at = `(${door.door.cell[0]},${door.door.cell[1]})`;
+    if (door.npcOpener !== undefined) {
+      const opener = door.npcOpener;
+      const npcAt = `(${opener.npcCell[0]},${opener.npcCell[1]})`;
+      const choiceLabel = opener.choiceText === null ? "" : `「${opener.choiceText}」`;
+      const how =
+        opener.choiceIndex === null
+          ? "对话即可打开"
+          : `对话，选第 ${opener.choiceIndex + 1} 项${choiceLabel}（choose: ${opener.choiceIndex}）才打开`;
+      lines.push(
+        `  - 机关门 ${at}「${door.door.name}」：先和 NPC ${ref(opener.npc)}「${opener.npcName}」${npcAt} ${how}（脚本 ${opener.scriptName}）`,
+      );
+      continue;
+    }
     const switchText =
       door.switch === null
         ? `开关未知（脚本 ${door.scripts.join("、") || "未知"}）`

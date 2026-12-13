@@ -10,6 +10,7 @@ import {
   bossGroupById,
   encounterGroupById,
   encountersForMap,
+  npcDoorOpenersForMap,
   triggerModeOf,
   type EncounterRow,
   type EventNode,
@@ -17,6 +18,7 @@ import {
   type GameData,
   type GameMap,
   type MapDoorSwitch,
+  type NpcDoorOpener,
   type ScriptEffect,
   type ShopDetails,
   type ValueOperand,
@@ -35,6 +37,7 @@ import type {
   ChestFact,
   ChapterMapFacts,
   ChoiceEventFact,
+  DoorNpcOpenerFact,
   DoorSwitchFact,
   HiddenItemFact,
   MonsterFact,
@@ -231,7 +234,65 @@ function restorePointFacts(map: GameMap): readonly RestorePointFact[] {
   }));
 }
 
-function doorFacts(map: GameMap): readonly DoorSwitchFact[] {
+const YES_NO_MESSAGE_KEYS = ["MSG_SYSTEM_099", "MSG_SYSTEM_100"] as const;
+
+function choiceOptionText(
+  choiceIndex: number | null,
+  choiceCount: number | null,
+  messages: ReadonlyMap<string, string> | undefined,
+): string | null {
+  if (choiceIndex === null || choiceCount !== 2 || messages === undefined) return null;
+  const key = YES_NO_MESSAGE_KEYS[choiceIndex];
+  return key === undefined ? null : (messages.get(key) ?? null);
+}
+
+function uniqueNpcOpenersByDoor(
+  openers: readonly NpcDoorOpener[],
+): ReadonlyMap<string, NpcDoorOpener> {
+  const grouped = new Map<string, NpcDoorOpener[]>();
+  for (const opener of openers) {
+    const key = `${opener.door.entityId}:${opener.door.cell[0]},${opener.door.cell[1]}`;
+    const list = grouped.get(key) ?? [];
+    list.push(opener);
+    grouped.set(key, list);
+  }
+  const unique = new Map<string, NpcDoorOpener>();
+  for (const [key, group] of grouped) {
+    const first = group[0];
+    if (first === undefined) continue;
+    const agrees = group.every(
+      (entry) =>
+        entry.npc.entityId === first.npc.entityId &&
+        entry.scriptId === first.scriptId &&
+        entry.choiceIndex === first.choiceIndex &&
+        entry.choiceCount === first.choiceCount,
+    );
+    if (agrees) unique.set(key, first);
+  }
+  return unique;
+}
+
+function doorNpcOpenerFact(
+  mapId: number,
+  opener: NpcDoorOpener,
+  messages: ReadonlyMap<string, string> | undefined,
+): DoorNpcOpenerFact {
+  return {
+    npc: { kind: "npc", mapId, file: opener.npc.file, entityId: opener.npc.entityId },
+    npcName: opener.npc.name,
+    npcCell: [opener.npc.cell[0], opener.npc.cell[1]],
+    scriptName: opener.scriptName,
+    choiceIndex: opener.choiceIndex,
+    choiceCount: opener.choiceCount,
+    choiceText: choiceOptionText(opener.choiceIndex, opener.choiceCount, messages),
+  };
+}
+
+function doorFacts(
+  data: GameData,
+  map: GameMap,
+  messages: ReadonlyMap<string, string> | undefined,
+): readonly DoorSwitchFact[] {
   const groups = new Map<string, MapDoorSwitch[]>();
   for (const link of map.doors ?? []) {
     const key = `${link.door.entityId ?? "?"}:${link.door.cell[0]},${link.door.cell[1]}`;
@@ -239,9 +300,13 @@ function doorFacts(map: GameMap): readonly DoorSwitchFact[] {
     rows.push(link);
     groups.set(key, rows);
   }
-  return [...groups.values()].flatMap((links) => {
+  const npcOpeners = uniqueNpcOpenersByDoor(npcDoorOpenersForMap(data, map.id));
+  const facts: DoorSwitchFact[] = [];
+  const emitted = new Set<string>();
+  for (const [key, links] of groups) {
     const first = links[0];
-    if (first === undefined) return [];
+    if (first === undefined) continue;
+    emitted.add(key);
     const switches = new Set<string>();
     let switchFact: DoorSwitchFact["switch"] = null;
     let switchName: string | null = null;
@@ -271,21 +336,70 @@ function doorFacts(map: GameMap): readonly DoorSwitchFact[] {
     }
     const unique =
       links.every((link) => link.switch !== null) && switches.size === 1 && switchFact !== null;
-    return [
-      {
+    if (unique) {
+      facts.push({
         door: {
           entityId: first.door.entityId,
           cell: [first.door.cell[0], first.door.cell[1]],
           name: first.door.name,
         },
-        switch: unique ? switchFact : null,
-        switchName: unique ? switchName : null,
-        switchCell: unique ? switchCell : null,
+        switch: switchFact,
+        switchName,
+        switchCell,
         scripts: [...new Set(links.map((link) => link.scriptName))],
         self: links.every((link) => link.self),
+      });
+      continue;
+    }
+    const opener = npcOpeners.get(key);
+    if (opener !== undefined) {
+      const npcOpener = doorNpcOpenerFact(map.id, opener, messages);
+      facts.push({
+        door: {
+          entityId: first.door.entityId,
+          cell: [first.door.cell[0], first.door.cell[1]],
+          name: first.door.name,
+        },
+        switch: npcOpener.npc,
+        switchName: npcOpener.npcName,
+        switchCell: npcOpener.npcCell,
+        scripts: [...new Set(links.map((link) => link.scriptName))],
+        self: links.every((link) => link.self),
+        npcOpener,
+      });
+      continue;
+    }
+    facts.push({
+      door: {
+        entityId: first.door.entityId,
+        cell: [first.door.cell[0], first.door.cell[1]],
+        name: first.door.name,
       },
-    ];
-  });
+      switch: null,
+      switchName: null,
+      switchCell: null,
+      scripts: [...new Set(links.map((link) => link.scriptName))],
+      self: links.every((link) => link.self),
+    });
+  }
+  for (const [key, opener] of npcOpeners) {
+    if (emitted.has(key)) continue;
+    const npcOpener = doorNpcOpenerFact(map.id, opener, messages);
+    facts.push({
+      door: {
+        entityId: opener.door.entityId,
+        cell: [opener.door.cell[0], opener.door.cell[1]],
+        name: opener.door.name,
+      },
+      switch: npcOpener.npc,
+      switchName: npcOpener.npcName,
+      switchCell: npcOpener.npcCell,
+      scripts: [opener.scriptName],
+      self: false,
+      npcOpener,
+    });
+  }
+  return facts;
 }
 
 function mapFacts(
@@ -293,6 +407,7 @@ function mapFacts(
   map: GameMap,
   opened: ReadonlySet<number> | undefined,
   profile: GameProfile | undefined,
+  messages: ReadonlyMap<string, string> | undefined,
 ): ChapterMapFacts {
   const room = map.title === null ? null : chineseName(map.title);
   return {
@@ -305,7 +420,7 @@ function mapFacts(
     shops: shopFacts(data, map),
     savePoints: savePointFacts(map),
     restorePoints: restorePointFacts(map),
-    doors: doorFacts(map),
+    doors: doorFacts(data, map, messages),
   };
 }
 
@@ -796,7 +911,9 @@ export function buildChapterFacts(input: BuildChapterFactsInput): ChapterFacts {
   const mapsById = new Map(data.maps.map((map) => [map.id, map]));
   const maps = selection.mapIds.flatMap((mapId) => {
     const map = mapsById.get(mapId);
-    return map === undefined ? [] : [mapFacts(data, map, openedTreasureFlags, profile)];
+    return map === undefined
+      ? []
+      : [mapFacts(data, map, openedTreasureFlags, profile, input.messages)];
   });
   const selectedMaps = maps
     .map((fact) => mapsById.get(fact.reference.mapId))

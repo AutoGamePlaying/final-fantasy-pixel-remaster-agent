@@ -5,7 +5,7 @@
  */
 
 import { readdir, readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import {
   describeError,
   gameFilesDir,
@@ -26,8 +26,10 @@ import {
   parseMonsterParties,
   parseMonsterRewards,
   parseWorldEncounters,
+  verifyGameExport,
 } from "../export/index.ts";
 import type { GameMapFile, MonsterReward, WorldEncounters } from "../export/types.ts";
+import { loadNpcDoorOpenersForMaps } from "../script/npc-doors.ts";
 import { buildIndexes } from "./indexes.ts";
 import {
   parseStaticEncounters,
@@ -43,6 +45,7 @@ import {
 import type { GameData, GameDataSummary } from "./types.ts";
 
 export interface LoadGameDataOptions {
+  readonly env?: NodeJS.ProcessEnv;
   readonly signal?: AbortSignal;
 }
 
@@ -269,9 +272,11 @@ interface MonsterTables {
  */
 async function readMonsterTables(
   game: string,
+  env: NodeJS.ProcessEnv | undefined,
   signal: AbortSignal | undefined,
 ): Promise<MonsterTables> {
-  const master = join(gameFilesDir(game), "Data", "Master");
+  const { directory } = await verifyGameExport(game, { env, signal });
+  const master = join(directory, "Data", "Master");
   const path = join(master, "monster.csv");
   let body: string;
   try {
@@ -280,7 +285,7 @@ async function readMonsterTables(
     signal?.throwIfAborted();
     if (isMissingFile(error)) {
       throw new Error(
-        `${game} 缺少怪物奖励表 ${path}；先把游戏文件解包到该目录，再重新加载游戏数据。`,
+        `${game} 缺少怪物奖励表 ${path}；请用导出工具 ffpr-export build-db --keep-json 重新导出，或检查 FFPR_GAME_EXPORT。`,
         { cause: error },
       );
     }
@@ -302,13 +307,22 @@ async function readMonsterTables(
   };
 }
 
-async function loadUncached(game: string, signal: AbortSignal | undefined): Promise<GameData> {
-  const home = knowledgeDir(game);
+async function loadUncached(
+  game: string,
+  env: NodeJS.ProcessEnv | undefined,
+  signal: AbortSignal | undefined,
+): Promise<GameData> {
+  const home = knowledgeDir(game, env);
   // Read the export first: a missing export is the most common setup error and its message must
   // not lose a race with a missing static table.
   const exported = await readExport(home, game, signal);
   const staticTables = await readStatic(home, game, signal);
-  const monsterTables = await readMonsterTables(game, signal);
+  const [monsterTables, npcDoorOpeners] = await Promise.all([
+    readMonsterTables(game, env, signal),
+    verifyGameExport(game, { env, signal }).then(({ directory }) =>
+      loadNpcDoorOpenersForMaps(exported.maps, directory, signal),
+    ),
+  ]);
   return buildIndexes(
     game,
     exported,
@@ -316,6 +330,7 @@ async function loadUncached(game: string, signal: AbortSignal | undefined): Prom
     monsterTables.rewards,
     monsterTables.parties,
     exported.worldEncounters,
+    npcDoorOpeners,
   );
 }
 
@@ -326,14 +341,15 @@ export async function loadGameData(
   options: LoadGameDataOptions = {},
 ): Promise<GameData> {
   options.signal?.throwIfAborted();
-  const cached = GAME_DATA_CACHE.get(game);
+  const cacheKey = `${game}\0${resolve(knowledgeDir(game, options.env))}\0${resolve(gameFilesDir(game, options.env))}`;
+  const cached = GAME_DATA_CACHE.get(cacheKey);
   if (cached !== undefined) return await cached;
-  const loading = loadUncached(game, options.signal);
-  GAME_DATA_CACHE.set(game, loading);
+  const loading = loadUncached(game, options.env, options.signal);
+  GAME_DATA_CACHE.set(cacheKey, loading);
   try {
     return await loading;
   } catch (error) {
-    if (GAME_DATA_CACHE.get(game) === loading) GAME_DATA_CACHE.delete(game);
+    if (GAME_DATA_CACHE.get(cacheKey) === loading) GAME_DATA_CACHE.delete(cacheKey);
     throw error;
   }
 }

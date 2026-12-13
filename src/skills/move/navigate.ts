@@ -16,7 +16,14 @@ import {
   type StoryChoice,
   type StoryOutcome,
 } from "../story/index.ts";
-import { jumpOnPath, openCounterBlock, rideAt, takeJump } from "./gimmicks.ts";
+import {
+  jumpOnPath,
+  openCounterBlock,
+  openNpcDoorBlock,
+  rideAt,
+  takeJump,
+  type NpcDoorOpenedEvent,
+} from "./gimmicks.ts";
 import { planCell } from "./plan.ts";
 import { readPosition } from "./read.ts";
 import { createMoveSession, recordBlockedStep } from "./session.ts";
@@ -144,6 +151,7 @@ export type NavigateEvent =
     }
   | { readonly kind: "map-changed"; readonly fromMapId: number; readonly toMapId: number | null }
   | { readonly kind: "replan"; readonly reason: string }
+  | NpcDoorOpenedEvent
   | WalkFailedEvent;
 
 export interface NavigateTally {
@@ -959,6 +967,60 @@ async function navigateInternal(
     };
   };
 
+  const tryOpenBlockedDoor = async (
+    hereCell: Cell,
+    closestCell: Cell | null,
+  ): Promise<"opened" | "none" | NavigateResult> => {
+    const walkTo = async (spot: Cell): Promise<boolean> => {
+      const inner = await navigateInternal(io, spot, options, depth + 1, false);
+      if (inner.kind === "arrived") {
+        lastKnown = inner.cell;
+        return true;
+      }
+      return false;
+    };
+    const npcDoor = await openNpcDoorBlock(io, {
+      data: options.data,
+      session,
+      mapId: startMap,
+      goal,
+      here: hereCell,
+      closest: closestCell,
+      tried: triedCounters,
+      walkTo,
+      story: pageStory,
+      say,
+    });
+    if (npcDoor.kind === "opened") {
+      events.push(npcDoor.event);
+      events.push({ kind: "replan", reason: "已通过开门 NPC 对话开门,重新规划" });
+      return "opened";
+    }
+    if (npcDoor.kind === "interrupted") {
+      return {
+        ...resultBase(npcDoor.detail, startMap, lastKnown),
+        kind: "interrupted",
+        stop: npcDoor.stop,
+        ...(npcDoor.choice === undefined ? {} : { choice: npcDoor.choice }),
+      };
+    }
+    const counter = await openCounterBlock(io, {
+      data: options.data,
+      session,
+      mapId: startMap,
+      goal,
+      here: hereCell,
+      tried: triedCounters,
+      walkTo,
+      say,
+    });
+    if (counter !== null) {
+      events.push({ kind: "replan", reason: "柜台按开了,重新规划" });
+      return "opened";
+    }
+    return "none";
+  };
+
   for (;;) {
     const elapsed = io.now() - startedAt - fightPausedMs - storyPausedMs;
     if (timeLimit !== null && elapsed >= timeLimit) {
@@ -1091,24 +1153,12 @@ async function navigateInternal(
         continue;
       }
       if (allowCounter && depth === 0) {
-        const counter = await openCounterBlock(io, {
-          data: options.data,
-          session,
-          mapId: startMap,
-          goal,
-          here: lastKnown,
-          tried: triedCounters,
-          walkTo: async (spot: Cell): Promise<boolean> => {
-            const inner = await navigateInternal(io, spot, options, depth + 1, false);
-            return inner.kind === "arrived";
-          },
-          say,
-        });
-        if (counter !== null) {
-          events.push({ kind: "replan", reason: "柜台按开了,重新规划" });
+        const doorOutcome = await tryOpenBlockedDoor(lastKnown, plan.reason.closest);
+        if (doorOutcome === "opened") {
           freePlan = true;
           continue;
         }
+        if (doorOutcome !== "none") return doorOutcome;
       }
       return unreachableResult(plan, startMap, lastKnown, (detail, mapId, cell) =>
         resultBase(recordWalkFailure("no-path", detail, mapId), mapId, cell),
@@ -1152,24 +1202,12 @@ async function navigateInternal(
     if (jump !== null) walkSteps = path.slice(0, jump.index + 1);
     if (walkSteps.length < 2) {
       if (allowCounter && depth === 0) {
-        const counter = await openCounterBlock(io, {
-          data: options.data,
-          session,
-          mapId: startMap,
-          goal,
-          here,
-          tried: triedCounters,
-          walkTo: async (spot: Cell): Promise<boolean> => {
-            const inner = await navigateInternal(io, spot, options, depth + 1, false);
-            return inner.kind === "arrived";
-          },
-          say,
-        });
-        if (counter !== null) {
-          events.push({ kind: "replan", reason: "柜台按开了,重新规划" });
+        const doorOutcome = await tryOpenBlockedDoor(here, here);
+        if (doorOutcome === "opened") {
           freePlan = true;
           continue;
         }
+        if (doorOutcome !== "none") return doorOutcome;
       }
       return blocked(
         `在 ${cellText(here)} 走不过去,这里已是离 ${cellText(goal)} 最近的地方`,

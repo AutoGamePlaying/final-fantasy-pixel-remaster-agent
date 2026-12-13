@@ -35,6 +35,8 @@ export interface OpenSimGame {
   readonly io: GameIO;
   /** The same mutable state the IO drives; the pre-run saves its final snapshot. */
   readonly state: GameState;
+  /** Read-only repository behind the fake game, used to format preflight door hints. */
+  readonly repository: GameRepository;
 }
 
 /** One fake-game state and its `GameIO`; the only place host composes these two modules. */
@@ -54,7 +56,7 @@ export async function openSimGame(options: OpenSimGameOptions): Promise<OpenSimG
       state.setVehicle({ ...vehicle, mapId: options.start.mapId, cell });
     }
   }
-  const repository = new GameRepository(options.data);
+  const repository = new GameRepository(options.data, options.env);
   const io = createSimGameIO(state, repository, {
     ...(options.signal === undefined ? {} : { signal: options.signal }),
     millisecondsPerCell: options.millisecondsPerCell ?? 20,
@@ -63,5 +65,5 @@ export async function openSimGame(options: OpenSimGameOptions): Promise<OpenSimG
       : { encounterEverySteps: options.encounters }),
     ...(options.graph === null ? {} : { graph: options.graph }),
   });
-  return { io, state };
+  return { io, state, repository };
 }

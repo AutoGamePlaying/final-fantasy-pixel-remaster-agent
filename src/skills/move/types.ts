@@ -99,6 +99,8 @@ export interface LiveMapGrid {
   world: LiveWorldGrid | null;
   collision: Collision | null;
   entities: readonly GameEntity[];
+  /** Latest indoor layered grid built from `collision` and `entities` for door-block checks. */
+  grid?: LayeredGrid | null;
 }
 
 export interface MoveSession {

@@ -16,7 +16,7 @@ import {
   type FlagGraph,
   type GameMapChest,
 } from "../../data/index.ts";
-import type { GameRepository } from "./repository.ts";
+import type { CellObjectsQuery, GameRepository } from "./repository.ts";
 import type { GameState } from "./state.ts";
 import type { Facing, CellTuple, ItemStack } from "./types.ts";
 import { applyEventEffects, EventLayers, type ApplyEventEffectsResult } from "./effects.ts";
@@ -87,27 +87,7 @@ export function interactAt(
   }
   const npc = objects.npcs[0];
   if (npc !== undefined) {
-    if (!actionDirectionAllows(npc.acceptActionDirection, side)) {
-      return noReaction(target, trigger.facing, npc.name);
-    }
-    const atCell = findTriggeredEvents(state, repository, graph, trigger);
-    const npcEvents = atCell.filter((event) => event.node.objectKind === "npc");
-    const events = npcEvents.length > 0 ? npcEvents : atCell;
-    if (events.length === 0) {
-      if (npc.shopId !== null) {
-        if (options.openShop === undefined) {
-          throw new Error(`假游戏店员「${npc.name}」的商店 ${npc.shopId} 没有打开入口`);
-        }
-        options.openShop(npc.shopId);
-        return empty("npc", target, `打开商店 ${npc.shopId}`);
-      }
-      if (npc.messageKey !== null) {
-        state.openDialog(npc.messageKey);
-        return empty("npc", target, `对话 ${npc.messageKey}`);
-      }
-      return empty("npc", target, "这个 NPC 没有脚本，只算搭话");
-    }
-    return runEvents("npc", state, events, target, repository, options, layers);
+    return interactNpc(state, repository, graph, trigger, target, npc, options, layers, false);
   }
   const save = objects.savePoints[0];
   if (save !== undefined) {
@@ -129,15 +109,15 @@ export function interactAt(
   if (events.length > 0) {
     return runEvents("event", state, events, target, repository, options, layers);
   }
-  // A shop clerk stands behind a counter (FF5's RelayInteraction cell). The counter is the
-  // cell in front and has no exported object of its own; the player talks to the clerk one
-  // cell beyond it. Without this, map 43/45 clerks were never reachable: the skill could stand
-  // at the counter's far side, but the fake game saw nothing in front and returned none.
+  // An NPC behind a counter (FF5's RelayInteraction cell, e.g. map 43/45 shop clerks and 12-13
+  // map 31 Beginner's Hall receptionist). The counter cell in front is unwalkable and has no
+  // exported interactive object of its own; the player talks to the NPC one cell beyond it.
+  // Check a shop clerk before scripted NPCs: map 37 has both the active shop clerk (entity 1)
+  // and a late-game event-layer NPC (entity 31, ev_e_0175) on the same cell behind the counter.
   const beyond = cellInFront(target, trigger.facing);
   if (!repository.canWalk(trigger.mapId, target, null, state).walkable) {
-    const clerk = repository
-      .objectsOn(trigger.mapId, beyond, state)
-      .npcs.find((npc) => npc.shopId !== null);
+    const beyondNpcs = repository.objectsOn(trigger.mapId, beyond, state).npcs;
+    const clerk = beyondNpcs.find((candidate) => candidate.shopId !== null);
     if (clerk !== undefined && clerk.shopId !== null) {
       if (options.openShop === undefined) {
         throw new Error(`假游戏店员「${clerk.name}」的商店 ${clerk.shopId} 没有打开入口`);
@@ -145,8 +125,57 @@ export function interactAt(
       options.openShop(clerk.shopId);
       return empty("npc", target, `隔着柜台打开商店 ${clerk.shopId}`);
     }
+    const relayNpc = beyondNpcs[0];
+    if (relayNpc !== undefined) {
+      return interactNpc(
+        state,
+        repository,
+        graph,
+        { ...trigger, cell: target },
+        beyond,
+        relayNpc,
+        options,
+        layers,
+        true,
+      );
+    }
   }
   return empty("none", target, `格子 (${target[0]},${target[1]}) 没有可交互对象`);
+}
+
+function interactNpc(
+  state: GameState,
+  repository: GameRepository,
+  graph: FlagGraph,
+  trigger: ConfirmEventTrigger,
+  npcCell: CellTuple,
+  npc: CellObjectsQuery["npcs"][number],
+  options: InteractionOptions,
+  layers: EventLayers,
+  acrossCounter: boolean,
+): InteractionResult {
+  const side = actionSideOfFacing(trigger.facing);
+  if (!actionDirectionAllows(npc.acceptActionDirection, side)) {
+    return noReaction(npcCell, trigger.facing, npc.name);
+  }
+  const atCell = findTriggeredEvents(state, repository, graph, trigger);
+  const npcEvents = atCell.filter((event) => event.node.objectKind === "npc");
+  const events = npcEvents.length > 0 ? npcEvents : atCell;
+  if (events.length === 0) {
+    if (npc.shopId !== null) {
+      if (options.openShop === undefined) {
+        throw new Error(`假游戏店员「${npc.name}」的商店 ${npc.shopId} 没有打开入口`);
+      }
+      options.openShop(npc.shopId);
+      return empty("npc", npcCell, `${acrossCounter ? "隔着柜台" : ""}打开商店 ${npc.shopId}`);
+    }
+    if (npc.messageKey !== null) {
+      state.openDialog(npc.messageKey);
+      return empty("npc", npcCell, `对话 ${npc.messageKey}`);
+    }
+    return empty("npc", npcCell, "这个 NPC 没有脚本，只算搭话");
+  }
+  return runEvents("npc", state, events, npcCell, repository, options, layers);
 }
 
 /** Wrong side means the real game's confirm has no reaction at all. */

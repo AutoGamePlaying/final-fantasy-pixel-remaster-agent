@@ -7,8 +7,13 @@
 
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { loadFlagGraph, loadGameData, parseMessageTable } from "../../data/index.ts";
-import { describeError, gameFilesDir, isMissingFile } from "../../shared/index.ts";
+import {
+  loadFlagGraph,
+  loadGameData,
+  parseMessageTable,
+  verifyGameExport,
+} from "../../data/index.ts";
+import { describeError, isMissingFile } from "../../shared/index.ts";
 import { readProfile } from "../../skills/index.ts";
 import { chapterByNumber } from "../chapters.ts";
 import { loadGuide } from "../guide/index.ts";
@@ -24,14 +29,24 @@ export interface LoadChapterFactsOptions {
   readonly openedTreasureFlags?: ReadonlySet<number>;
 }
 
+const FACT_MESSAGE_FILES = [
+  "system_zhc.txt",
+  "story_mes_zhc.txt",
+  "system_ja.txt",
+  "story_mes_ja.txt",
+  "system_en.txt",
+  "story_mes_en.txt",
+] as const;
+
 async function loadStoryMessages(
   game: string,
   env: NodeJS.ProcessEnv | undefined,
   signal: AbortSignal | undefined,
 ): Promise<ReadonlyMap<string, string>> {
+  const { directory: exportDir } = await verifyGameExport(game, { env, signal });
   const messages = new Map<string, string>();
-  const directory = join(gameFilesDir(game, env), "Data", "Message");
-  for (const file of ["story_mes_zhc.txt", "story_mes_ja.txt", "story_mes_en.txt"]) {
+  const directory = join(exportDir, "Data", "Message");
+  for (const file of FACT_MESSAGE_FILES) {
     let body: string;
     try {
       body = await readFile(join(directory, file), {
@@ -41,7 +56,7 @@ async function loadStoryMessages(
     } catch (error) {
       signal?.throwIfAborted();
       if (isMissingFile(error)) continue;
-      throw new Error(`读取剧情消息表 ${file} 失败：${describeError(error)}`, { cause: error });
+      throw new Error(`读取消息表 ${file} 失败：${describeError(error)}`, { cause: error });
     }
     for (const [key, value] of parseMessageTable(body)) {
       if (!messages.has(key)) messages.set(key, value);
@@ -55,7 +70,7 @@ export async function loadChapterFacts(options: LoadChapterFactsOptions): Promis
   if (range === null) throw new Error(`没有第 ${options.chapter} 章，只有 1–23 章`);
   options.signal?.throwIfAborted();
   const [data, loadedGuide, aliasResult, graph, profileRead, messages] = await Promise.all([
-    loadGameData(options.game, { signal: options.signal }),
+    loadGameData(options.game, { env: options.env, signal: options.signal }),
     loadGuide(options.game, { env: options.env, signal: options.signal }),
     readGuideAliases(options.game, options.env, options.signal),
     loadFlagGraph(options.game, options.env),

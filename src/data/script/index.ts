@@ -14,6 +14,7 @@ export * from "./ir.ts";
 export * from "./load.ts";
 export * from "./map-edges.ts";
 export * from "./mnemonics.ts";
+export * from "./npc-doors.ts";
 export * from "./paths.ts";
 export * from "./puppets.ts";
 export * from "./query.ts";

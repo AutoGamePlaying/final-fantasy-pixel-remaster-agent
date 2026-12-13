@@ -90,14 +90,27 @@ export interface RestorePointFact {
   readonly name: string;
 }
 
-/** A scripted door collision and the one switch event the data proves opens it. */
+/** An NPC script that opens a dynamic door collision, derived from `data/script/npc-doors.ts`. */
+export interface DoorNpcOpenerFact {
+  readonly npc: NpcReference;
+  readonly npcName: string;
+  readonly npcCell: readonly [number, number];
+  readonly scriptName: string;
+  /** Zero-based `MessageSelection` index that opens the door; null means talking alone opens it. */
+  readonly choiceIndex: number | null;
+  readonly choiceCount: number | null;
+  /** Localized option text from the message table when known; null otherwise. */
+  readonly choiceText: string | null;
+}
+
+/** A scripted door collision and the one switch event or NPC the data proves opens it. */
 export interface DoorSwitchFact {
   readonly door: {
     readonly entityId: number | null;
     readonly cell: readonly [number, number];
     readonly name: string;
   };
-  /** Null when the export names no unique switch; callers must not pick a nearby event. */
+  /** Null when the export names no unique switch or NPC opener; callers must not guess. */
   readonly switch: EventReference | NpcReference | null;
   readonly switchName: string | null;
   readonly switchCell: readonly [number, number] | null;
@@ -105,6 +118,8 @@ export interface DoorSwitchFact {
   readonly scripts: readonly string[];
   /** True when the door's own script hides it (the door is examined directly). */
   readonly self: boolean;
+  /** Present when the door is opened by a unique same-map NPC script (task 107/108). */
+  readonly npcOpener?: DoorNpcOpenerFact;
 }
 
 export interface ChapterMapFacts {

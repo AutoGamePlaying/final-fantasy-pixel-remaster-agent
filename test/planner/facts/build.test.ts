@@ -325,3 +325,118 @@ void test("机关门事实带唯一开关事件引用并出现在文本里", () 
   ]);
   assert.match(chapterFactsText(facts), /机关门 \(2,2\)「测试门碰撞」/);
 });
+
+void test("由 NPC 脚本打开的门在事实文本里写清门位置、NPC 引用、选项或对话即可", () => {
+  const maps = syntheticData.maps.map((map) =>
+    map.id === 10
+      ? {
+          ...map,
+          doors: [
+            {
+              door: { entityId: 71, cell: [4, 3] as const, name: "测试柜台门" },
+              switch: null,
+              scriptId: 901,
+              scriptName: "sc_npc_test_counter",
+              self: false,
+            },
+            {
+              door: { entityId: 72, cell: [5, 3] as const, name: "测试城门" },
+              switch: null,
+              scriptId: 902,
+              scriptName: "sc_npc_test_gate",
+              self: false,
+            },
+            {
+              door: { entityId: 73, cell: [6, 3] as const, name: "测试未知门" },
+              switch: null,
+              scriptId: 903,
+              scriptName: "sc_npc_test_unknown",
+              self: false,
+            },
+          ],
+        }
+      : map,
+  );
+  const npcDoorOpeners = [
+    {
+      mapId: 10,
+      door: { entityId: 71, cell: [4, 3] as const, name: "测试柜台门" },
+      npc: {
+        entityId: 8,
+        cell: [2, 1] as const,
+        name: "测试接待员",
+        file: "entity_default.json",
+        acceptActionDirection: 15,
+      },
+      scriptId: 901,
+      scriptName: "sc_npc_test_counter",
+      choiceIndex: 0,
+      choiceCount: 2,
+      setsFlags: [{ flag: "ScenarioFlag3", index: 1 }],
+    },
+    {
+      mapId: 10,
+      door: { entityId: 72, cell: [5, 3] as const, name: "测试城门" },
+      npc: {
+        entityId: 10,
+        cell: [5, 1] as const,
+        name: "测试卫兵",
+        file: "entity_default.json",
+        acceptActionDirection: 15,
+      },
+      scriptId: 902,
+      scriptName: "sc_npc_test_gate",
+      choiceIndex: null,
+      choiceCount: null,
+      setsFlags: [{ flag: "ScenarioFlag3", index: 2 }],
+    },
+  ];
+  const messages = new Map([
+    ...syntheticMessages,
+    ["MSG_SYSTEM_099", "是"],
+    ["MSG_SYSTEM_100", "否"],
+  ]);
+  const facts = buildChapterFacts({
+    game: "ff5",
+    range: syntheticRange,
+    data: { ...syntheticData, maps, npcDoorOpeners },
+    guide: syntheticGuide,
+    aliases: syntheticAliases,
+    nodes: syntheticNodes,
+    messages,
+  });
+  const town = facts.maps.find((map) => map.reference.mapId === 10);
+  assert.ok(town);
+  assert.equal(town.doors.length, 3);
+  assert.deepEqual(town.doors[0]?.npcOpener, {
+    npc: { kind: "npc", mapId: 10, file: "entity_default.json", entityId: 8 },
+    npcName: "测试接待员",
+    npcCell: [2, 1],
+    scriptName: "sc_npc_test_counter",
+    choiceIndex: 0,
+    choiceCount: 2,
+    choiceText: "是",
+  });
+  assert.deepEqual(town.doors[1]?.npcOpener, {
+    npc: { kind: "npc", mapId: 10, file: "entity_default.json", entityId: 10 },
+    npcName: "测试卫兵",
+    npcCell: [5, 1],
+    scriptName: "sc_npc_test_gate",
+    choiceIndex: null,
+    choiceCount: null,
+    choiceText: null,
+  });
+  assert.equal(town.doors[2]?.npcOpener, undefined);
+  assert.equal(town.doors[2]?.switch, null);
+
+  const text = chapterFactsText(facts);
+  assert.match(
+    text,
+    /机关门 \(4,3\)「测试柜台门」：先和 NPC \{"kind":"npc","mapId":10,"file":"entity_default\.json","entityId":8\}「测试接待员」\(2,1\) 对话，选第 1 项「是」（choose: 0）才打开（脚本 sc_npc_test_counter）/u,
+  );
+  assert.match(
+    text,
+    /机关门 \(5,3\)「测试城门」：先和 NPC \{"kind":"npc","mapId":10,"file":"entity_default\.json","entityId":10\}「测试卫兵」\(5,1\) 对话即可打开（脚本 sc_npc_test_gate）/u,
+  );
+  assert.match(text, /脚本隐藏的实心物件 \(6,3\)「测试未知门」；开关未知/u);
+});

@@ -6,4 +6,5 @@
 
 export * from "./types.ts";
 export * from "./evidence.ts";
+export * from "./stands.ts";
 export * from "./interact.ts";

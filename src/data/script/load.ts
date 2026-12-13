@@ -5,20 +5,21 @@
 
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { gameFilesDir } from "../../shared/index.ts";
-import { parseScriptNames } from "../export/index.ts";
+import { parseScriptNames, verifyGameExport } from "../export/index.ts";
 import { loadGameData } from "../query/index.ts";
 import { loadScripts } from "./files.ts";
 import { buildFlagGraph, type FlagGraph } from "./graph.ts";
 import { scriptMapEdges, type ScriptMapEdges } from "./map-edges.ts";
+import { loadNpcDoorOpenersForMaps, type NpcDoorOpener } from "./npc-doors.ts";
 
 export async function loadFlagGraph(
   game: string,
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<FlagGraph> {
-  const scriptCsvPath = join(gameFilesDir(game, env), "Data", "Master", "script.csv");
+  const { directory } = await verifyGameExport(game, { env });
+  const scriptCsvPath = join(directory, "Data", "Master", "script.csv");
   const [data, scriptNames, scripts] = await Promise.all([
-    loadGameData(game),
+    loadGameData(game, { env }),
     readScriptNames(scriptCsvPath),
     loadScripts(game, env),
   ]);
@@ -30,8 +31,22 @@ export async function loadScriptMapEdges(
   game: string,
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<ScriptMapEdges> {
-  const [graph, data] = await Promise.all([loadFlagGraph(game, env), loadGameData(game)]);
+  const [graph, data] = await Promise.all([loadFlagGraph(game, env), loadGameData(game, { env })]);
   return scriptMapEdges(graph, data.maps);
+}
+
+/** Load NPC-scripted door openers for one title without modifying exported knowledge files. */
+export async function loadNpcDoorOpeners(
+  game: string,
+  env: NodeJS.ProcessEnv = process.env,
+  signal?: AbortSignal,
+): Promise<readonly NpcDoorOpener[]> {
+  const options = { env, ...(signal === undefined ? {} : { signal }) };
+  const [data, { directory }] = await Promise.all([
+    loadGameData(game, options),
+    verifyGameExport(game, options),
+  ]);
+  return await loadNpcDoorOpenersForMaps(data.maps, directory, signal);
 }
 
 async function readScriptNames(path: string): Promise<ReadonlyMap<number, string>> {

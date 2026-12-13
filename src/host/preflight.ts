@@ -22,8 +22,18 @@ import type { Dirent } from "node:fs";
 import { mkdir, mkdtemp, readdir, readFile, rename, rm, unlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import type { FlagGraph, GameData } from "../data/index.ts";
-import { GameState, loadStartState, type GameStateInit } from "../io/sim/index.ts";
+import {
+  npcDoorOpenersForMap,
+  type FlagGraph,
+  type GameData,
+  type NpcDoorOpener,
+} from "../data/index.ts";
+import {
+  GameState,
+  loadStartState,
+  type GameRepository,
+  type GameStateInit,
+} from "../io/sim/index.ts";
 import {
   DEFAULT_PREFLIGHT_TIMEOUT_MS,
   type ChapterPreflight,
@@ -40,8 +50,10 @@ import {
   readRunEvents,
   RunLogger,
   verifyChapterGoal,
+  type ChapterPlan,
   type ChapterRunReport,
   type ChapterRunResult,
+  type StationTarget,
 } from "../runner/index.ts";
 import { describeError, isMissingFile, isRecord, runDir } from "../shared/index.ts";
 import { openSimGame } from "./sim-io.ts";
@@ -296,7 +308,90 @@ function timeoutOf(request: PreflightRequest): number {
   return Math.max(1, Math.trunc(value));
 }
 
-function stationLine(station: PreflightStationResult): string {
+const WALK_BLOCK_REASON = /走不过去|到不了|找不到.*路|无路|blocked|unreachable/iu;
+const YES_NO_MESSAGE_KEYS = ["MSG_SYSTEM_099", "MSG_SYSTEM_100"] as const;
+
+function targetMapId(target: StationTarget | undefined): number | null {
+  if (target === undefined) return null;
+  return "mapId" in target ? target.mapId : null;
+}
+
+function closedNpcDoorChoiceText(opener: NpcDoorOpener, repository: GameRepository): string | null {
+  if (opener.choiceIndex === null || opener.choiceCount !== 2) return null;
+  const key = YES_NO_MESSAGE_KEYS[opener.choiceIndex];
+  return key === undefined ? null : repository.messageText(key);
+}
+
+function formatNpcDoorHintGroup(
+  mapId: number,
+  group: readonly NpcDoorOpener[],
+  repository: GameRepository,
+): string {
+  const first = group[0];
+  if (first === undefined) return "";
+  const doors = group
+    .map((entry) => `(${entry.door.cell[0]},${entry.door.cell[1]})「${entry.door.name}」`)
+    .join("、");
+  const npcRef = JSON.stringify({
+    kind: "npc",
+    mapId,
+    file: first.npc.file,
+    entityId: first.npc.entityId,
+  });
+  const npcAt = `(${first.npc.cell[0]},${first.npc.cell[1]})`;
+  const label = closedNpcDoorChoiceText(first, repository);
+  const how =
+    first.choiceIndex === null
+      ? `对话即可打开（do: "talk"）`
+      : `对话，选第 ${first.choiceIndex + 1} 项${label === null ? "" : `「${label}」`}（do: "choose", choose: ${first.choiceIndex}）才打开`;
+  return (
+    `地图 ${mapId} 仍有未打开的门 ${doors}：` +
+    `需先加站与 NPC ${npcRef}「${first.npc.name}」${npcAt} ${how}（脚本 ${first.scriptName}）`
+  );
+}
+
+/**
+ * When a station stops on a walk-block and the map still has an active NPC-scripted door, attach
+ * the door and its data-derived NPC opener so the planner sees how to open it instead of only
+ * "走不过去" (task 108).
+ */
+function closedNpcDoorHint(
+  data: GameData,
+  state: GameState,
+  repository: GameRepository,
+  plan: ChapterPlan,
+  station: PreflightStationResult,
+): string {
+  if (station.result !== "failed" && station.result !== "blocked") return "";
+  if (station.reason === null || !WALK_BLOCK_REASON.test(station.reason)) return "";
+  const planned = plan.segments[station.segment]?.stations[station.station];
+  const mapIds = new Set<number>();
+  const plannedMap = targetMapId(planned?.target);
+  if (plannedMap !== null) mapIds.add(plannedMap);
+  mapIds.add(state.snapshot().position.mapId);
+
+  const hints: string[] = [];
+  for (const mapId of mapIds) {
+    const active = npcDoorOpenersForMap(data, mapId).filter(
+      (opener) => state.entityState(mapId, opener.door.entityId)?.active !== false,
+    );
+    if (active.length === 0) continue;
+    const grouped = new Map<string, NpcDoorOpener[]>();
+    for (const opener of active) {
+      const key = `${opener.npc.entityId}:${opener.scriptId}:${opener.choiceIndex ?? "null"}`;
+      const list = grouped.get(key) ?? [];
+      list.push(opener);
+      grouped.set(key, list);
+    }
+    for (const group of grouped.values()) {
+      const text = formatNpcDoorHintGroup(mapId, group, repository);
+      if (text !== "") hints.push(text);
+    }
+  }
+  return hints.length === 0 ? "" : `；${hints.join("；")}`;
+}
+
+function stationLine(station: PreflightStationResult, hint = ""): string {
   const where = `第 ${station.segment + 1} 段第 ${station.station + 1} 站`;
   const name = station.target ?? station.action ?? "未知目标";
   const action = station.action === null ? "" : `${station.action} `;
@@ -313,7 +408,7 @@ function stationLine(station: PreflightStationResult): string {
               ? "没开始"
               : "完成";
   const reason = station.reason ?? "（运行报告没有记录原因）";
-  return `${where}（${action}${name}）：${result}，${reason}`;
+  return `${where}（${action}${name}）：${result}，${reason}${hint}`;
 }
 
 function fallbackLine(fallback: ChapterRunReport["fallbacks"]["items"][number]): string {
@@ -425,9 +520,13 @@ export class SimChapterPreflight implements ChapterPreflight {
           warnings.push(message);
         },
       });
+      // 12-13 (task 108): the fake game keeps full `this.data` so NPC-scripted doors are closed
+      // dynamic solids, while preflight strips `npcDoorOpeners` from the runner's view so task
+      // 107's runtime auto-opener does not silently hide a missing NPC talk/choose station.
+      const preflightRunnerData: GameData = { ...this.data, npcDoorOpeners: [] };
       const context = createRunnerContext({
         io: opened.io,
-        data: this.data,
+        data: preflightRunnerData,
         log: logger,
         policy: {
           retries: request.plan.fallback.retries,
@@ -481,7 +580,14 @@ export class SimChapterPreflight implements ChapterPreflight {
           station.result === "blocked" ||
           station.result === "current"
         ) {
-          problems.push(stationLine(station));
+          const hint = closedNpcDoorHint(
+            this.data,
+            state,
+            opened.repository,
+            request.plan,
+            station,
+          );
+          problems.push(stationLine(station, hint));
         }
       }
       for (const fallback of report.fallbacks.items) problems.push(fallbackLine(fallback));

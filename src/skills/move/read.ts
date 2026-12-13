@@ -446,6 +446,13 @@ async function readIndoorFeatures(
   if (grid === null) {
     return unknownFeature(mapId, "collision-unreadable", "碰撞回复不能构成分层网格");
   }
+  session.liveGrids.set(mapId, {
+    mapId,
+    world: null,
+    collision,
+    entities,
+    grid,
+  });
 
   const features: IndoorMapFeatures = {
     kind: "indoor",

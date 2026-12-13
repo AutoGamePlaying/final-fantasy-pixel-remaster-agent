@@ -169,13 +169,35 @@ function isRepeatableRestorePoint(repository: GameRepository, node: EventNode): 
   );
 }
 
+/**
+ * 12-13: a door switch re-arms on every map load. Map 193's Init_obj shows both the door
+ * collision (entity 29) and the skull switch (entity 11), and sc_e_0206 writes no flag, so the
+ * real game lets the party press it again after leaving and coming back. Marking it one-off
+ * closed the cave behind the party in chapter 1 segment 2 (heal on 192, then back through 193).
+ */
+function isRepeatableDoorSwitch(repository: GameRepository, node: EventNode): boolean {
+  if (node.objectKind !== "event" || node.cell === null) return false;
+  const map = repository.map(node.mapId);
+  if (map === null) return false;
+  return (map.doors ?? []).some(
+    (door) =>
+      door.switch !== null &&
+      sameCell(door.switch.cell, node.cell) &&
+      (node.entityId === null || door.switch.entityId === node.entityId),
+  );
+}
+
+function isRepeatable(repository: GameRepository, node: EventNode): boolean {
+  return isRepeatableRestorePoint(repository, node) || isRepeatableDoorSwitch(repository, node);
+}
+
 function isOneOff(
   repository: GameRepository,
   node: EventNode,
   triggered: ReadonlySet<string>,
 ): boolean {
   if (node.objectKind !== "event") return false;
-  if (isRepeatableRestorePoint(repository, node)) return false;
+  if (isRepeatable(repository, node)) return false;
   return triggered.has(node.id);
 }
 
@@ -186,7 +208,7 @@ export function finishTriggeredEvent(
   repository?: GameRepository,
 ): void {
   if (node.objectKind !== "event") return;
-  if (repository !== undefined && isRepeatableRestorePoint(repository, node)) return;
+  if (repository !== undefined && isRepeatable(repository, node)) return;
   state.triggerEvent(node.id);
 }
 
