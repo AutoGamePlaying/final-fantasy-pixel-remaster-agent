@@ -32,16 +32,23 @@ export const FIXTURE_DEPS = join(
 );
 
 async function loadFixtureData() {
-  const previous = process.env.FFPR_DEPS;
+  const previousDeps = process.env.FFPR_DEPS;
+  const previousExport = process.env.FFPR_GAME_EXPORT;
   process.env.FFPR_DEPS = FIXTURE_DEPS;
+  process.env.FFPR_GAME_EXPORT = FIXTURE_DEPS;
   try {
     return {
       data: await loadGameData("ff5"),
-      graph: await loadFlagGraph("ff5", { FFPR_DEPS: FIXTURE_DEPS }),
+      graph: await loadFlagGraph("ff5", {
+        FFPR_DEPS: FIXTURE_DEPS,
+        FFPR_GAME_EXPORT: FIXTURE_DEPS,
+      }),
     };
   } finally {
-    if (previous === undefined) delete process.env.FFPR_DEPS;
-    else process.env.FFPR_DEPS = previous;
+    if (previousDeps === undefined) delete process.env.FFPR_DEPS;
+    else process.env.FFPR_DEPS = previousDeps;
+    if (previousExport === undefined) delete process.env.FFPR_GAME_EXPORT;
+    else process.env.FFPR_GAME_EXPORT = previousExport;
   }
 }
 

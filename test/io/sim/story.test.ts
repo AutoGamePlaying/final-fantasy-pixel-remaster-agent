@@ -22,8 +22,13 @@ const FIXTURE = join(import.meta.dirname, "..", "..", "fixtures", "io", "sim", "
 
 async function fixture(): Promise<{ repository: GameRepository; graph: FlagGraph }> {
   process.env.FFPR_DEPS = FIXTURE;
+  process.env.FFPR_GAME_EXPORT = FIXTURE;
   const data = await loadGameData("ff1");
-  const graph = await loadFlagGraph("ff1", { ...process.env, FFPR_DEPS: FIXTURE });
+  const graph = await loadFlagGraph("ff1", {
+    ...process.env,
+    FFPR_DEPS: FIXTURE,
+    FFPR_GAME_EXPORT: FIXTURE,
+  });
   return { repository: new GameRepository(data), graph };
 }
 

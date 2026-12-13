@@ -39,7 +39,7 @@ void test("命令行把 v1 文件转换成 --out 下的 v2 计划、问题清单
   );
   const result = await run(process.execPath, [CLI, input, "--chapter", "1", "--out", output], {
     cwd: ROOT,
-    env: { ...process.env, FFPR_DEPS: FIXTURE_DEPS },
+    env: { ...process.env, FFPR_DEPS: FIXTURE_DEPS, FFPR_GAME_EXPORT: FIXTURE_DEPS },
   });
   assert.match(result.stdout, /第 1 章：25 站，转成 16 站/);
   assert.match(result.stdout, /格子是墙 1/);

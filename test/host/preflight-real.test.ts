@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { access, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import test from "node:test";
-import { loadFlagGraph, loadGameData } from "../../src/data/index.ts";
+import { hasVerifiedGameExport, loadFlagGraph, loadGameData } from "../../src/data/index.ts";
 import { loadPreflightStart, SimChapterPreflight } from "../../src/host/preflight.ts";
 import type { ChapterPlan } from "../../src/runner/index.ts";
 
@@ -20,6 +20,7 @@ const PLAN_PATH = DEPS === undefined ? null : join(DEPS, "run", "accept-ch1", "p
 const AVAILABLE =
   DEPS !== undefined &&
   PLAN_PATH !== null &&
+  (await hasVerifiedGameExport("ff5")) &&
   (await exists(PLAN_PATH)) &&
   (await exists(join(DEPS, "sim", "ff5-start.json"))) &&
   (await exists(join(DEPS, "knowledge", "ff5", "files", "summary.json")));
@@ -29,7 +30,7 @@ const graph = AVAILABLE ? await loadFlagGraph("ff5") : null;
 
 void test("真实第 1 章计划副本在假游戏预跑里通过", { timeout: 180_000 }, async (t) => {
   if (PLAN_PATH === null || data === null || graph === null) {
-    t.skip("没有设置 FFPR_DEPS 或缺少真实数据/计划副本，跳过");
+    t.skip("没有通过核对的 FF5 游戏导出，或缺少 FFPR_DEPS / 真实计划副本，跳过");
     return;
   }
   const parsed: unknown = JSON.parse(await readFile(PLAN_PATH, "utf8"));

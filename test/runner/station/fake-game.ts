@@ -117,6 +117,7 @@ function currentCell(state: GameState): readonly [number, number] {
 
 export async function fixtureGameData(): Promise<GameData> {
   process.env.FFPR_DEPS = STATION_FIXTURE_DEPS;
+  process.env.FFPR_GAME_EXPORT = STATION_FIXTURE_DEPS;
   return await loadGameData("ff1");
 }
 

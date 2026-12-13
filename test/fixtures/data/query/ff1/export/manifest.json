@@ -1,0 +1,11 @@
+{
+  "tool": "ffpr-export",
+  "toolVersion": "0.0.0-test",
+  "command": "export",
+  "status": "completed",
+  "game": {
+    "id": "ff1"
+  },
+  "steamBuildId": "test-build-1",
+  "failures": []
+}

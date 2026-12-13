@@ -3,7 +3,12 @@ import { join } from "node:path";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { depsDir } from "../../../src/shared/index.ts";
-import { loadFlagGraph, loadGameData, monsterById } from "../../../src/data/index.ts";
+import {
+  hasVerifiedGameExport,
+  loadFlagGraph,
+  loadGameData,
+  monsterById,
+} from "../../../src/data/index.ts";
 import { checkPlanAgainstData, type GateResult } from "../../../src/planner/gate/index.ts";
 import type { ChapterPlan, PlanStation, StationTarget } from "../../../src/runner/index.ts";
 
@@ -20,6 +25,7 @@ async function exists(path: string): Promise<boolean> {
 }
 
 const AVAILABLE =
+  (await hasVerifiedGameExport("ff5")) &&
   (await exists(join(PLAN_ROOT, "chapter-1", "plan.json"))) &&
   (await exists(join(PLAN_ROOT, "chapter-2", "plan.json"))) &&
   (await exists(join(DEPS, "knowledge", "ff5", "files", "summary.json")));
@@ -96,7 +102,7 @@ async function readRealPlan(chapter: number): Promise<ChapterPlan> {
 
 function skipWithoutData(t: { skip: (reason?: string) => void }): boolean {
   if (AVAILABLE) return false;
-  t.skip("没有 .deps 里的旧章计划或 FF5 导出，跳过真实数据核对");
+  t.skip("没有通过核对的 FF5 游戏导出，或缺少 .deps 里的旧章计划 / 知识导出，跳过真实数据核对");
   return true;
 }
 

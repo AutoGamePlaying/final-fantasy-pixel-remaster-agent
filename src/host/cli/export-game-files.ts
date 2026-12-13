@@ -1,7 +1,8 @@
 /**
  * Offline command line for docs/migration-plan.md §6 M2a:
  * node src/host/cli/export-game-files.ts <ffN> [--out <directory>]
- * It reads shared/paths.ts's unpacked game directory and writes knowledge/<game>/files by default.
+ * It reads ffpr-export's raw game directory (verified via manifest.json) and writes
+ * knowledge/<game>/files by default.
  * 11-23: .deps/knowledge is now this repository's own directory, but several game directories are
  * still symlinks into the old checkout. Resolve the target and its parent before writing anything,
  * then build a sibling staging directory and rename it into place, so a failed export never writes
@@ -56,6 +57,7 @@ import {
   parseTransportationGroups,
   parseTransportationModes,
   parseTreasureBoxCsv,
+  verifyGameExport,
   type ItemMasterTables,
   type MapFileSet,
   type MapResource,
@@ -63,6 +65,7 @@ import {
   type ParsedMap,
   type NamedJsonFile,
   type TransportKind,
+  type VerifiedGameExport,
   type WorldEncounterGridResource,
   type WorldEncounterSourceMap,
 } from "../../data/index.ts";
@@ -70,7 +73,6 @@ import {
   byKey,
   depsDir,
   describeError,
-  gameFilesDir,
   isMissingFile,
   isRecord,
   knowledgeDir,
@@ -464,13 +466,14 @@ async function writeJson(path: string, value: unknown): Promise<void> {
   await writeFile(path, `${JSON.stringify(value, null, 2)}\n`, "utf8");
 }
 
-async function writeExport(
-  game: string,
-  output: string,
-  env: NodeJS.ProcessEnv,
-): Promise<string[]> {
+function formatExportSource(source: VerifiedGameExport): string {
+  const build = source.steamBuildId ?? "未知";
+  const version = source.toolVersion ?? "未知";
+  return `来源：${source.directory}（Steam 构建号 ${build}，${source.tool} ${version}）`;
+}
+
+async function writeExport(game: string, filesRoot: string, output: string): Promise<string[]> {
   byKey(game);
-  const filesRoot = gameFilesDir(game, env);
   const master = (name: string) => join(filesRoot, "Data", "Master", name);
   const resources = parseMapCsv(await readRequiredText(master("map.csv")));
   const contents = parseContentCsv(await readRequiredText(master("content.csv")));
@@ -581,11 +584,14 @@ export async function exportGameFiles(
   output: string | undefined,
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<void> {
+  byKey(game);
   const target = await assertSafeOutput(game, output, env);
+  const source = await verifyGameExport(game, { env });
+  console.log(formatExportSource(source));
   const staged = await createStagingDirectory(target);
   let lines: string[];
   try {
-    lines = await writeExport(game, staged, env);
+    lines = await writeExport(game, source.directory, staged);
     await replaceDirectory(staged, target);
   } catch (error) {
     try {
@@ -609,5 +615,12 @@ async function readRequiredText(path: string): Promise<string> {
   }
 }
 
-const args = parseExportArguments(process.argv.slice(2));
-await exportGameFiles(args.game, args.output, process.env);
+async function main(): Promise<void> {
+  const args = parseExportArguments(process.argv.slice(2));
+  await exportGameFiles(args.game, args.output, process.env);
+}
+
+await main().catch((error: unknown) => {
+  console.error(describeError(error));
+  process.exitCode = 1;
+});

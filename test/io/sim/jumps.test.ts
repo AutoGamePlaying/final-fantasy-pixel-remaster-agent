@@ -18,6 +18,7 @@ const MAP_ID = 10;
 
 async function fixture(): Promise<GameRepository> {
   process.env.FFPR_DEPS = FIXTURE;
+  process.env.FFPR_GAME_EXPORT = FIXTURE;
   return new GameRepository(await loadGameData("ff1"));
 }
 

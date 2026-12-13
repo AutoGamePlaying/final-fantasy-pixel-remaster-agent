@@ -41,8 +41,13 @@ async function setup(): Promise<{
   io: ReturnType<typeof createSimGameIO>;
 }> {
   process.env.FFPR_DEPS = FIXTURE;
+  process.env.FFPR_GAME_EXPORT = FIXTURE;
   const data = await loadGameData("ff1");
-  const graph = await loadFlagGraph("ff1", { ...process.env, FFPR_DEPS: FIXTURE });
+  const graph = await loadFlagGraph("ff1", {
+    ...process.env,
+    FFPR_DEPS: FIXTURE,
+    FFPR_GAME_EXPORT: FIXTURE,
+  });
   const repository = new GameRepository(data);
   const state = new GameState({
     position: { mapId: 13, cell: [1, 2], layer: 1, facing: "Right" },

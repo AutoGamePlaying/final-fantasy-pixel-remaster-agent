@@ -6,5 +6,6 @@ export const FIXTURE_DEPS = join(import.meta.dirname, "..", "..", "fixtures", "d
 
 export async function fixtureGameData(): Promise<GameData> {
   process.env.FFPR_DEPS = FIXTURE_DEPS;
+  process.env.FFPR_GAME_EXPORT = FIXTURE_DEPS;
   return await loadGameData("ff1");
 }

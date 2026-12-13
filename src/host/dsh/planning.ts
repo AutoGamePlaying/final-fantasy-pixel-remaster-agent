@@ -362,7 +362,7 @@ export class PlanningService {
     let graph: Awaited<ReturnType<typeof loadFlagGraph>>;
     try {
       [data, facts, graph] = await Promise.all([
-        loadGameData(this.game, { signal }),
+        loadGameData(this.game, { env: this.env, signal }),
         loadChapterFacts({
           game: this.game,
           chapter: plan.chapter,

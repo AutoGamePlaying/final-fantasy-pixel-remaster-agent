@@ -14,6 +14,7 @@ void test("loadGameData caches one parsed repository per game", async () => {
 
 void test("a missing export explains which command generates it", async () => {
   process.env.FFPR_DEPS = FIXTURE_DEPS;
+  process.env.FFPR_GAME_EXPORT = FIXTURE_DEPS;
   await assert.rejects(loadGameData("ff9"), (error: unknown) => {
     assert.ok(error instanceof Error);
     assert.match(error.message, /没有导出，先跑 export-game-files/);

@@ -72,7 +72,7 @@ docs/         本方案、各层约定
 - 跨层只走对方目录的 `index.ts`，不深入 import 内部文件。
 - `test/` 不受限。
 
-运行时数据：`FFPR_DEPS`（默认仓库下的 `.deps/`，不进版本库）。解包的游戏文件按作品放在 `.deps/<ffN>/files/`，导出结果在 `.deps/knowledge/<ffN>/`，运行日志等在 `.deps/run/`。迁移期间游戏文件用软链接指到旧仓库的 `.deps`，不复制。
+运行时数据：`FFPR_DEPS`（默认仓库下的 `.deps/`，不进版本库），存放导出结果 `.deps/knowledge/<ffN>/`、运行日志 `.deps/run/` 等。游戏原始文件不再放在 `.deps/<ffN>/files/`，而是直接读导出工具 `final-fantasy-pixel-remaster-export`（`ffpr-export build-db --keep-json`）的输出，默认路径为 `<$AGP_HOME 或 ~/.agp>/final-fantasy-pixel-remaster-export/export/<ffN>/export/`，可用环境变量 `FFPR_GAME_EXPORT` 指定导出根目录（`<FFPR_GAME_EXPORT>/<ffN>/export/`），读取前核对目录内的 `manifest.json`。
 
 ## 4. 关键接口
 

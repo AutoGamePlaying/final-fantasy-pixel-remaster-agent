@@ -8,6 +8,7 @@ export * from "./entities.ts";
 export * from "./internal-types.ts";
 export * from "./items.ts";
 export * from "./jumps.ts";
+export * from "./manifest.ts";
 export * from "./maps.ts";
 export * from "./messages.ts";
 export * from "./monsters.ts";

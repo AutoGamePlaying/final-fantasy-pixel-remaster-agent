@@ -1,7 +1,8 @@
 /**
  * Where the checkout and its runtime data live. src/shared/ and lib/shared/ are both two levels
- * below the repository root. Game files and run logs stay in .deps/ by default and are never
- * committed; FFPR_DEPS moves that directory when the migration reuses another checkout.
+ * below the repository root. Exported raw game files come from ffpr-export under gameExportRoot()
+ * (overridable via FFPR_GAME_EXPORT); knowledge exports and run logs stay in .deps/ by default
+ * and are never committed; FFPR_DEPS moves that directory when needed.
  */
 
 import { homedir } from "node:os";
@@ -17,9 +18,20 @@ export function depsDir(env: NodeJS.ProcessEnv = process.env): string {
   return env.FFPR_DEPS || join(REPO, ".deps");
 }
 
-/** <deps>/<game>/files: unpacked game files for one title. */
+/** $FFPR_GAME_EXPORT, else <$AGP_HOME or ~/.agp>/final-fantasy-pixel-remaster-export/export. */
+export function gameExportRoot(env: NodeJS.ProcessEnv = process.env): string {
+  const override = env.FFPR_GAME_EXPORT;
+  if (override) return override;
+  return join(
+    env.AGP_HOME || join(homedir(), ".agp"),
+    "final-fantasy-pixel-remaster-export",
+    "export",
+  );
+}
+
+/** <gameExportRoot>/<game>/export: raw game files exported by ffpr-export for one title. */
 export function gameFilesDir(game: string, env: NodeJS.ProcessEnv = process.env): string {
-  return join(depsDir(env), game, "files");
+  return join(gameExportRoot(env), game, "export");
 }
 
 /** <deps>/knowledge/<game>: exported data for one title. */

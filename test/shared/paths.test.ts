@@ -7,6 +7,7 @@ import {
   REPO,
   configDir,
   depsDir,
+  gameExportRoot,
   gameFilesDir,
   knowledgeDir,
   runDir,
@@ -22,9 +23,35 @@ void test("depsDir defaults to <repo>/.deps and honors FFPR_DEPS", () => {
   assert.equal(depsDir({ FFPR_DEPS: "/custom-deps" }), "/custom-deps");
 });
 
-void test("gameFilesDir puts one title's files under <deps>/<game>/files", () => {
-  assert.equal(gameFilesDir("ff5", {}), join(REPO, ".deps", "ff5", "files"));
-  assert.equal(gameFilesDir("ff5", { FFPR_DEPS: "/custom-deps" }), "/custom-deps/ff5/files");
+void test("gameExportRoot follows FFPR_GAME_EXPORT, AGP_HOME, or ~/.agp", () => {
+  assert.equal(gameExportRoot({ FFPR_GAME_EXPORT: "/custom-export" }), "/custom-export");
+  assert.equal(
+    gameExportRoot({ FFPR_GAME_EXPORT: "/custom-export", AGP_HOME: "/custom-agp" }),
+    "/custom-export",
+  );
+  assert.equal(
+    gameExportRoot({ AGP_HOME: "/custom-agp" }),
+    join("/custom-agp", "final-fantasy-pixel-remaster-export", "export"),
+  );
+  assert.equal(
+    gameExportRoot({}),
+    join(homedir(), ".agp", "final-fantasy-pixel-remaster-export", "export"),
+  );
+});
+
+void test("gameFilesDir puts one title's files under <gameExportRoot>/<game>/export", () => {
+  assert.equal(
+    gameFilesDir("ff5", { FFPR_GAME_EXPORT: "/custom-export", FFPR_DEPS: "/custom-deps" }),
+    join("/custom-export", "ff5", "export"),
+  );
+  assert.equal(
+    gameFilesDir("ff5", { AGP_HOME: "/custom-agp", FFPR_DEPS: "/custom-deps" }),
+    join("/custom-agp", "final-fantasy-pixel-remaster-export", "export", "ff5", "export"),
+  );
+  assert.equal(
+    gameFilesDir("ff5", { FFPR_DEPS: "/custom-deps" }),
+    join(homedir(), ".agp", "final-fantasy-pixel-remaster-export", "export", "ff5", "export"),
+  );
 });
 
 void test("knowledgeDir puts exported data under <deps>/knowledge/<game>", () => {

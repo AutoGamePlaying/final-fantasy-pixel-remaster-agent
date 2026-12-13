@@ -393,10 +393,16 @@ const SIM_FIXTURE = join(import.meta.dirname, "..", "..", "fixtures", "io", "sim
 
 void test("usePoint walks to the acceptActionDirection side of a scripted bed, chooses Yes from data and heals", async () => {
   const prevDeps = process.env.FFPR_DEPS;
+  const prevExport = process.env.FFPR_GAME_EXPORT;
   process.env.FFPR_DEPS = SIM_FIXTURE;
+  process.env.FFPR_GAME_EXPORT = SIM_FIXTURE;
   try {
     const data = await loadGameData("ff1");
-    const graph = await loadFlagGraph("ff1", { ...process.env, FFPR_DEPS: SIM_FIXTURE });
+    const graph = await loadFlagGraph("ff1", {
+      ...process.env,
+      FFPR_DEPS: SIM_FIXTURE,
+      FFPR_GAME_EXPORT: SIM_FIXTURE,
+    });
     const repository = new GameRepository(data);
     await repository.prepare();
     const state = new GameState({
@@ -443,5 +449,7 @@ void test("usePoint walks to the acceptActionDirection side of a scripted bed, c
   } finally {
     if (prevDeps === undefined) delete process.env.FFPR_DEPS;
     else process.env.FFPR_DEPS = prevDeps;
+    if (prevExport === undefined) delete process.env.FFPR_GAME_EXPORT;
+    else process.env.FFPR_GAME_EXPORT = prevExport;
   }
 });

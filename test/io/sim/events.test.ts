@@ -33,10 +33,12 @@ async function fixture(): Promise<{
   graph: FlagGraph;
 }> {
   process.env.FFPR_DEPS = FIXTURE;
+  process.env.FFPR_GAME_EXPORT = FIXTURE;
   const data = await loadGameData("ff1");
   const graph = await loadFlagGraph("ff1", {
     ...process.env,
     FFPR_DEPS: FIXTURE,
+    FFPR_GAME_EXPORT: FIXTURE,
   });
   const repository = new GameRepository(data);
   await repository.prepare();

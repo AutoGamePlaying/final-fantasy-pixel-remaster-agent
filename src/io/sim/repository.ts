@@ -24,11 +24,13 @@ import {
   loadScripts,
   mapById,
   mapLayerAt,
+  npcDoorOpenersForMap,
   objectsAt,
   parseCsvTable,
   parseMessageTable,
   parseScript,
   summarizeScript,
+  verifyGameExport,
   worldPoint as worldPointAt,
   itemById,
   type CellObjects,
@@ -45,7 +47,6 @@ import {
   type ScriptFileIndex,
   type ToLayer,
 } from "../../data/index.ts";
-import { gameFilesDir } from "../../shared/index.ts";
 import type { GameState } from "./state.ts";
 import {
   EQUIPMENT_SLOTS,
@@ -118,6 +119,7 @@ export interface PreflightReport {
 
 export interface LoadGameRepositoryOptions {
   readonly data?: GameData;
+  readonly env?: NodeJS.ProcessEnv;
   readonly signal?: AbortSignal;
 }
 
@@ -203,10 +205,10 @@ async function readMasterText(path: string): Promise<string | null> {
   }
 }
 
-async function loadMessages(game: string): Promise<ReadonlyMap<string, string>> {
+async function loadMessages(filesRoot: string): Promise<ReadonlyMap<string, string>> {
   const messages = new Map<string, string>();
   for (const file of MESSAGE_FILES) {
-    const path = join(gameFilesDir(game), "Data", "Message", file);
+    const path = join(filesRoot, "Data", "Message", file);
     const text = await readMasterText(path);
     if (text === null) continue;
     for (const [key, value] of parseMessageTable(text)) {
@@ -222,10 +224,10 @@ async function loadMessages(game: string): Promise<ReadonlyMap<string, string>> 
  * not during a run; data/query does not export either table, so data/export's public CSV readers
  * parse them. A missing file means "name unknown", never a failed run.
  */
-async function loadMasterNames(game: string): Promise<MasterNames> {
-  const master = join(gameFilesDir(game), "Data", "Master");
+async function loadMasterNames(filesRoot: string): Promise<MasterNames> {
+  const master = join(filesRoot, "Data", "Master");
   const [messages, conditionText, transportationText, footText] = await Promise.all([
-    loadMessages(game),
+    loadMessages(filesRoot),
     readMasterText(join(master, "condition.csv")),
     readMasterText(join(master, "transportation.csv")),
     readMasterText(join(master, "foot_information.csv")),
@@ -281,11 +283,11 @@ function masterName(key: string, messages: ReadonlyMap<string, string>): string 
 }
 
 async function loadEquipmentRules(
-  game: string,
+  filesRoot: string,
   data: GameData,
   messages: ReadonlyMap<string, string>,
 ): Promise<EquipmentRules> {
-  const master = join(gameFilesDir(game), "Data", "Master");
+  const master = join(filesRoot, "Data", "Master");
   const names = ["weapon.csv", "armor.csv", "job.csv", "job_group.csv", "parts_group.csv"];
   const texts = await Promise.all(
     names.map(async (name) => await readMasterText(join(master, name))),
@@ -364,6 +366,7 @@ export interface TimerScriptEffects {
 export class GameRepository {
   readonly game: string;
   private readonly data: GameData;
+  private readonly env: NodeJS.ProcessEnv | undefined;
   private readonly mapFiles: Map<number, GameMapFile>;
   private readonly collisions: Map<number, CollisionSnapshot | null>;
   private readonly eventCells: Map<number, ReadonlySet<string>>;
@@ -393,9 +396,10 @@ export class GameRepository {
   private equipment: EquipmentRules | null = null;
   private preparePromise: Promise<void> | null = null;
 
-  constructor(data: GameData) {
+  constructor(data: GameData, env?: NodeJS.ProcessEnv) {
     this.game = data.game;
     this.data = data;
+    this.env = env;
     this.mapFiles = new Map();
     this.collisions = new Map();
     this.eventCells = new Map();
@@ -425,17 +429,21 @@ export class GameRepository {
         readonly { readonly flag: string; readonly index: number; readonly value: number }[]
       >();
       for (const chest of map.chests) solid.add(mapCellKey(chest.cell));
-      // Only exported door links block here. Other `collision:true` type-5 objects are
-      // furniture/collision decoys the old fake game deliberately ignored; blocking all of
-      // them changed routes that the real game walks (task 89, map 31's hidden item).
-      // A link without a unique switch is only "this script hides a solid"; map 31's counters
-      // are such false positives. They stay in the export as unknown, but the fake game must
-      // not turn them into permanent walls when the old routes walked through them.
+      // Only exported door links with a known opener block here: either an event switch
+      // (`switch !== null`, task 89) or a unique same-map NPC script opener resolved by
+      // `data/script/npc-doors.ts` (12-13, tasks 107/108: FF5 map 31 Beginner's Hall counters
+      // and map 70 gate). Other `collision:true` type-5 objects and unresolved `switch === null`
+      // links stay optimistic so the fake game does not turn furniture/unknown doors into walls.
       const knownDoors = (map.doors ?? []).filter((door) => door.switch !== null);
-      const doorCells = new Set(knownDoors.map((door) => mapCellKey(door.door.cell)));
-      const doorEntities = new Set(
-        knownDoors.flatMap((door) => (door.door.entityId === null ? [] : [door.door.entityId])),
-      );
+      const npcDoors = npcDoorOpenersForMap(data, map.id);
+      const doorCells = new Set([
+        ...knownDoors.map((door) => mapCellKey(door.door.cell)),
+        ...npcDoors.map((opener) => mapCellKey(opener.door.cell)),
+      ]);
+      const doorEntities = new Set([
+        ...knownDoors.flatMap((door) => (door.door.entityId === null ? [] : [door.door.entityId])),
+        ...npcDoors.map((opener) => opener.door.entityId),
+      ]);
       for (const object of map.solids ?? []) {
         if (object.entityId === null || !doorEntities.has(object.entityId)) continue;
         const key = mapCellKey(object.cell);
@@ -562,12 +570,14 @@ export class GameRepository {
   }
 
   private async prepareOnce(signal?: AbortSignal): Promise<void> {
+    const env = this.env ?? process.env;
+    const { directory } = await verifyGameExport(this.game, { env, signal });
     const [names, scripts] = await Promise.all([
-      loadMasterNames(this.game),
+      loadMasterNames(directory),
       // Fixtures without Res/Map simply cannot run timer scripts; that is not a failed run.
-      loadScripts(this.game).catch(() => null),
+      loadScripts(this.game, env).catch(() => null),
     ]);
-    const equipment = await loadEquipmentRules(this.game, this.data, names.messages);
+    const equipment = await loadEquipmentRules(directory, this.data, names.messages);
     signal?.throwIfAborted();
     this.masterNames = names;
     this.scripts = scripts;
@@ -1153,7 +1163,8 @@ export async function loadGameRepository(
   game: string,
   options: LoadGameRepositoryOptions = {},
 ): Promise<GameRepository> {
-  const data = options.data ?? (await loadGameData(game, { signal: options.signal }));
+  const data =
+    options.data ?? (await loadGameData(game, { env: options.env, signal: options.signal }));
   if (data.game !== game) throw new Error(`要装载 ${game} 的数据仓库，实际数据属于 ${data.game}`);
-  return new GameRepository(data);
+  return new GameRepository(data, options.env);
 }

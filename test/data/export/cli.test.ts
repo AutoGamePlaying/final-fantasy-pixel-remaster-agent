@@ -17,11 +17,10 @@ import { promisify } from "node:util";
 import test from "node:test";
 import { parseGameItems, parseGameMapFile, parseWorldEncounters } from "../../../src/data/index.ts";
 import { REPO } from "../../../src/shared/index.ts";
-import { FIXTURE_DEPS } from "./helpers.ts";
+import { FIXTURE_FILES } from "./helpers.ts";
 
 const execute = promisify(execFile);
 const CLI = join(REPO, "src", "host", "cli", "export-game-files.ts");
-const FIXTURE_FILES = join(FIXTURE_DEPS, "ff1", "files");
 const TRANSPORTATION_CSV = "id,type_id\n1,1\n2,2\n3,11\n4,8\n";
 
 interface FixtureObject {
@@ -33,13 +32,13 @@ interface FixtureEntity {
   layers?: { objects?: FixtureObject[] }[];
 }
 
-async function addShipOnlyExit(deps: string): Promise<void> {
-  const master = join(deps, "ff1", "files", "Data", "Master");
+async function addShipOnlyExit(exportRoot: string): Promise<void> {
+  const master = join(exportRoot, "ff1", "export", "Data", "Master");
   await writeFile(join(master, "transportation.csv"), TRANSPORTATION_CSV);
   const path = join(
-    deps,
+    exportRoot,
     "ff1",
-    "files",
+    "export",
     "Res",
     "Map",
     "Map_70001",
@@ -55,25 +54,52 @@ async function addShipOnlyExit(deps: string): Promise<void> {
   await writeFile(path, `${JSON.stringify(entity, null, 2)}\n`);
 }
 
-async function makeFakeDeps(): Promise<string> {
-  const root = await mkdtemp(join(tmpdir(), "ffpr-export-cli-"));
-  await mkdir(join(root, "ff1"), { recursive: true });
-  await cp(FIXTURE_FILES, join(root, "ff1", "files"), { recursive: true });
-  await addShipOnlyExit(root);
-  return root;
+interface FakeWorkspace {
+  readonly root: string;
+  readonly deps: string;
+  readonly exportRoot: string;
 }
 
-function runCli(args: readonly string[], deps: string) {
+async function makeFakeWorkspace(): Promise<FakeWorkspace> {
+  const root = await mkdtemp(join(tmpdir(), "ffpr-export-cli-"));
+  const deps = join(root, "deps");
+  const exportRoot = join(root, "game-export");
+  await mkdir(deps, { recursive: true });
+  await mkdir(join(exportRoot, "ff1"), { recursive: true });
+  await cp(FIXTURE_FILES, join(exportRoot, "ff1", "export"), { recursive: true });
+  await addShipOnlyExit(exportRoot);
+  return { root, deps, exportRoot };
+}
+
+function runCli(
+  args: readonly string[],
+  workspace: FakeWorkspace,
+  envOverrides: NodeJS.ProcessEnv = {},
+) {
   return execute(process.execPath, [CLI, ...args], {
     cwd: REPO,
-    env: { ...process.env, FFPR_DEPS: deps },
+    env: {
+      ...process.env,
+      FFPR_DEPS: workspace.deps,
+      FFPR_GAME_EXPORT: workspace.exportRoot,
+      ...envOverrides,
+    },
   });
 }
 
 void test("the CLI exports fabricated maps and items to knowledge/<game>/files by default", async () => {
-  const deps = await makeFakeDeps();
+  const workspace = await makeFakeWorkspace();
+  const { deps, exportRoot } = workspace;
   try {
-    const { stdout } = await runCli(["ff1"], deps);
+    const { stdout } = await runCli(["ff1"], workspace);
+    assert.match(
+      stdout,
+      new RegExp(
+        `^来源：.*ff1[/\\\\]export（Steam 构建号 test-build-1，ffpr-export 0\\.0\\.0-test）`,
+        "u",
+      ),
+    );
+    assert.ok(stdout.includes(join(exportRoot, "ff1", "export")), stdout);
     assert.match(stdout, /地图 2\/2 张/u);
     const output = join(deps, "knowledge", "ff1", "files");
     const map = parseGameMapFile(
@@ -156,17 +182,17 @@ void test("the CLI exports fabricated maps and items to knowledge/<game>/files b
     assert.ok(foot5);
     assert.deepEqual(foot5.groups, [{ partyId: 800, weight: 5, monsterIds: [71, 72, 71] }]);
   } finally {
-    await rm(deps, { recursive: true, force: true });
+    await rm(workspace.root, { recursive: true, force: true });
   }
 });
 
 void test("the CLI reads transportation.csv and keeps a one-vehicle allow-list", async () => {
-  const deps = await makeFakeDeps();
+  const workspace = await makeFakeWorkspace();
   try {
-    await runCli(["ff1"], deps);
+    await runCli(["ff1"], workspace);
     const map = parseGameMapFile(
       JSON.parse(
-        await readFile(join(deps, "knowledge", "ff1", "files", "maps", "7.json"), "utf8"),
+        await readFile(join(workspace.deps, "knowledge", "ff1", "files", "maps", "7.json"), "utf8"),
       ) as unknown,
     );
     const gate = map?.exits.find((exit) => exit.name === "测试门");
@@ -174,96 +200,135 @@ void test("the CLI reads transportation.csv and keeps a one-vehicle allow-list",
     assert.deepEqual(gate.allowedTransport, ["ship"]);
     assert.equal(gate.requiresVehicle, "ship");
   } finally {
-    await rm(deps, { recursive: true, force: true });
+    await rm(workspace.root, { recursive: true, force: true });
   }
 });
 
 void test("the CLI reports a missing transportation.csv", async () => {
-  const deps = await makeFakeDeps();
+  const workspace = await makeFakeWorkspace();
   try {
-    await rm(join(deps, "ff1", "files", "Data", "Master", "transportation.csv"));
-    await assert.rejects(runCli(["ff1"], deps), /读不了必需的主数据表.*transportation\.csv/u);
+    await rm(join(workspace.exportRoot, "ff1", "export", "Data", "Master", "transportation.csv"));
+    await assert.rejects(runCli(["ff1"], workspace), /读不了必需的主数据表.*transportation\.csv/u);
   } finally {
-    await rm(deps, { recursive: true, force: true });
+    await rm(workspace.root, { recursive: true, force: true });
   }
 });
 
 void test("the CLI accepts --out at knowledge/<game>/files", async () => {
-  const deps = await makeFakeDeps();
+  const workspace = await makeFakeWorkspace();
   try {
-    const output = join(deps, "knowledge", "ff1", "files");
-    await runCli(["ff1", "--out", output], deps);
+    const output = join(workspace.deps, "knowledge", "ff1", "files");
+    await runCli(["ff1", "--out", output], workspace);
     await access(join(output, "summary.json"));
   } finally {
-    await rm(deps, { recursive: true, force: true });
+    await rm(workspace.root, { recursive: true, force: true });
   }
 });
 
 void test("the CLI refuses a game directory that symlinks outside the fake deps", async () => {
-  const deps = await makeFakeDeps();
+  const workspace = await makeFakeWorkspace();
   const outside = await mkdtemp(join(tmpdir(), "ffpr-export-outside-"));
   try {
     await writeFile(join(outside, "keep.txt"), "keep\n");
-    await mkdir(join(deps, "knowledge"), { recursive: true });
-    await symlink(outside, join(deps, "knowledge", "ff1"));
-    await assert.rejects(runCli(["ff1"], deps), /本仓库之外|软链接/u);
+    await mkdir(join(workspace.deps, "knowledge"), { recursive: true });
+    await symlink(outside, join(workspace.deps, "knowledge", "ff1"));
+    await assert.rejects(runCli(["ff1"], workspace), /本仓库之外|软链接/u);
     assert.deepEqual(await readdir(outside), ["keep.txt"]);
   } finally {
-    await rm(deps, { recursive: true, force: true });
+    await rm(workspace.root, { recursive: true, force: true });
     await rm(outside, { recursive: true, force: true });
   }
 });
 
 void test("the CLI refuses another location below knowledge", async () => {
-  const deps = await makeFakeDeps();
+  const workspace = await makeFakeWorkspace();
   try {
-    const output = join(deps, "knowledge", "ff2", "files");
-    await assert.rejects(runCli(["ff1", "--out", output], deps), /knowledge 下只允许|导出目录/u);
+    const output = join(workspace.deps, "knowledge", "ff2", "files");
+    await assert.rejects(
+      runCli(["ff1", "--out", output], workspace),
+      /knowledge 下只允许|导出目录/u,
+    );
     await assert.rejects(access(output));
   } finally {
-    await rm(deps, { recursive: true, force: true });
+    await rm(workspace.root, { recursive: true, force: true });
   }
 });
 
 void test("the CLI refuses an output outside the fake deps", async () => {
-  const deps = await makeFakeDeps();
+  const workspace = await makeFakeWorkspace();
   const outside = await mkdtemp(join(tmpdir(), "ffpr-export-outside-"));
   try {
     await assert.rejects(
-      runCli(["ff1", "--out", join(outside, "files")], deps),
+      runCli(["ff1", "--out", join(outside, "files")], workspace),
       /本仓库之外|软链接/u,
     );
     assert.deepEqual(await readdir(outside), []);
   } finally {
-    await rm(deps, { recursive: true, force: true });
+    await rm(workspace.root, { recursive: true, force: true });
     await rm(outside, { recursive: true, force: true });
   }
 });
 
 void test("a failed export keeps the old export and leaves no staging directory", async () => {
-  const deps = await makeFakeDeps();
+  const workspace = await makeFakeWorkspace();
   try {
     await writeFile(
-      join(deps, "ff1", "files", "Res", "Map", "Map_10090", "Map_10090", "entity_default.json"),
+      join(
+        workspace.exportRoot,
+        "ff1",
+        "export",
+        "Res",
+        "Map",
+        "Map_10090",
+        "Map_10090",
+        "entity_default.json",
+      ),
       "{ broken",
     );
-    const output = join(deps, "knowledge", "ff1", "files");
+    const output = join(workspace.deps, "knowledge", "ff1", "files");
     await mkdir(output, { recursive: true });
     await writeFile(join(output, "summary.json"), '{"old":true}\n');
-    await assert.rejects(runCli(["ff1"], deps), /读不懂地图实体/u);
+    await assert.rejects(runCli(["ff1"], workspace), /读不懂地图实体/u);
     assert.equal(await readFile(join(output, "summary.json"), "utf8"), '{"old":true}\n');
     assert.deepEqual(await readdir(output), ["summary.json"]);
-    assert.deepEqual(await readdir(join(deps, "knowledge", "ff1")), ["files"]);
+    assert.deepEqual(await readdir(join(workspace.deps, "knowledge", "ff1")), ["files"]);
   } finally {
-    await rm(deps, { recursive: true, force: true });
+    await rm(workspace.root, { recursive: true, force: true });
+  }
+});
+
+void test("the CLI reports a clear error without ENOENT stack when game export is missing", async () => {
+  const workspace = await makeFakeWorkspace();
+  const missingRoot = join(workspace.root, "missing-export");
+  try {
+    await assert.rejects(
+      runCli(["ff1"], workspace, { FFPR_GAME_EXPORT: missingRoot }),
+      (error: unknown) => {
+        const stderr =
+          typeof error === "object" &&
+          error !== null &&
+          "stderr" in error &&
+          typeof error.stderr === "string"
+            ? error.stderr
+            : "";
+        assert.match(stderr, /不存在/u);
+        assert.match(stderr, /ffpr-export build-db --keep-json/u);
+        assert.match(stderr, /FFPR_GAME_EXPORT/u);
+        assert.doesNotMatch(stderr, /ENOENT/u);
+        assert.doesNotMatch(stderr, /\n\s+at /u);
+        return true;
+      },
+    );
+  } finally {
+    await rm(workspace.root, { recursive: true, force: true });
   }
 });
 
 void test("the CLI still requires a game name", async () => {
-  const deps = await makeFakeDeps();
+  const workspace = await makeFakeWorkspace();
   try {
-    await assert.rejects(runCli([], deps), /用法/u);
+    await assert.rejects(runCli([], workspace), /用法/u);
   } finally {
-    await rm(deps, { recursive: true, force: true });
+    await rm(workspace.root, { recursive: true, force: true });
   }
 });

@@ -1,11 +1,10 @@
 import assert from "node:assert/strict";
-import { join } from "node:path";
 import test from "node:test";
-import { coverageFromFiles, loadScriptsFromRoot } from "../../../src/data/script/index.ts";
+import { coverageFromFiles, loadScripts } from "../../../src/data/script/index.ts";
 import { FIXTURES } from "./helpers.ts";
 
 void test("覆盖报告同时给出指令类别、未知项和分析失败数", async () => {
-  const index = await loadScriptsFromRoot(join(FIXTURES, "files"));
+  const index = await loadScripts("ff1", { FFPR_GAME_EXPORT: FIXTURES });
   const report = coverageFromFiles(index);
   assert.equal(report.scripts, 3);
   assert.equal(report.instructions, 4);

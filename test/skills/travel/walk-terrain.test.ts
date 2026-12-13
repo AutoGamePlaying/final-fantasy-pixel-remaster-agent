@@ -15,6 +15,7 @@ async function setup(): Promise<{
   state: GameState;
 }> {
   process.env.FFPR_DEPS = FIXTURE;
+  process.env.FFPR_GAME_EXPORT = FIXTURE;
   const data = await loadGameData("ff1");
   const repository = new GameRepository(data);
   const state = new GameState({

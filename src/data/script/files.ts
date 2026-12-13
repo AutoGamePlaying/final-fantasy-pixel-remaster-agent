@@ -5,7 +5,8 @@
 
 import { readdir, readFile } from "node:fs/promises";
 import { basename, join, relative, sep } from "node:path";
-import { gameFilesDir, isRecord } from "../../shared/index.ts";
+import { isRecord } from "../../shared/index.ts";
+import { verifyGameExport } from "../export/index.ts";
 
 export interface ScriptFile {
   readonly name: string;
@@ -26,7 +27,8 @@ export async function loadScripts(
   game: string,
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<ScriptFileIndex> {
-  return loadScriptsFromRoot(gameFilesDir(game, env));
+  const { directory } = await verifyGameExport(game, { env });
+  return loadScriptsFromRoot(directory);
 }
 
 export async function loadScriptsFromRoot(filesRoot: string): Promise<ScriptFileIndex> {

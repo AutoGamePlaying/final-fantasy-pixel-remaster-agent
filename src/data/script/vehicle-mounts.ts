@@ -5,9 +5,14 @@
 
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { gameFilesDir } from "../../shared/index.ts";
 import { parseTransportationKinds } from "../export/vehicles.ts";
-import type { CellTuple, GameMapFile, Npc, TransportKind } from "../export/index.ts";
+import {
+  verifyGameExport,
+  type CellTuple,
+  type GameMapFile,
+  type Npc,
+  type TransportKind,
+} from "../export/index.ts";
 import { loadGameData } from "../query/load.ts";
 import type { EventNode, FlagGraph } from "./graph.ts";
 import { loadFlagGraph } from "./load.ts";
@@ -79,10 +84,11 @@ export async function loadVehicleMountEvents(
   game: string,
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<readonly VehicleMountEvent[]> {
-  const csvPath = join(gameFilesDir(game, env), "Data", "Master", "transportation.csv");
+  const { directory } = await verifyGameExport(game, { env });
+  const csvPath = join(directory, "Data", "Master", "transportation.csv");
   const [graph, data, csv] = await Promise.all([
     loadFlagGraph(game, env),
-    loadGameData(game),
+    loadGameData(game, { env }),
     readFile(csvPath, "utf8"),
   ]);
   return vehicleMountEvents(graph, data.maps, parseTransportationKinds(csv));

@@ -10,6 +10,7 @@ const EVENT_FIXTURE = join(import.meta.dirname, "..", "..", "fixtures", "io", "s
 
 void test("章首第一站 choose 会走到邻近踩格事件并回答途中的选项", async () => {
   process.env.FFPR_DEPS = EVENT_FIXTURE;
+  process.env.FFPR_GAME_EXPORT = EVENT_FIXTURE;
   const data = await loadGameData("ff1");
   const graph = await loadFlagGraph("ff1");
   const mapEvent = data.maps

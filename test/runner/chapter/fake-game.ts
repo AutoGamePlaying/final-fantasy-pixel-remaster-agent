@@ -211,6 +211,7 @@ function frontCell(cell: Cell, facing: Facing): Cell {
 
 export async function createChapterGame(options: ChapterGameOptions = {}): Promise<ChapterGame> {
   process.env.FFPR_DEPS = CHAPTER_FIXTURE_DEPS;
+  process.env.FFPR_GAME_EXPORT = CHAPTER_FIXTURE_DEPS;
   const data = withTestCharacterData(await loadGameData("ff1"));
   const repository = new GameRepository(data);
   const start = options.start ?? {

@@ -83,15 +83,32 @@ interface EquipmentWorld {
 async function equipmentWorld(t: test.TestContext): Promise<EquipmentWorld> {
   const { data } = await repositoryAndData();
   const temporary = await mkdtemp(join(tmpdir(), "ffpr-sim-equipment-"));
-  const previousDeps = process.env.FFPR_DEPS;
+  const previousExport = process.env.FFPR_GAME_EXPORT;
   t.after(async () => {
-    if (previousDeps === undefined) delete process.env.FFPR_DEPS;
-    else process.env.FFPR_DEPS = previousDeps;
+    if (previousExport === undefined) delete process.env.FFPR_GAME_EXPORT;
+    else process.env.FFPR_GAME_EXPORT = previousExport;
     await rm(temporary, { recursive: true, force: true });
   });
-  const master = join(temporary, "ff1", "files", "Data", "Master");
+  const exportDir = join(temporary, "ff1", "export");
+  const master = join(exportDir, "Data", "Master");
   await mkdir(master, { recursive: true });
   await Promise.all([
+    writeFile(
+      join(exportDir, "manifest.json"),
+      `${JSON.stringify(
+        {
+          tool: "ffpr-export",
+          toolVersion: "0.0.0-test",
+          command: "export",
+          status: "completed",
+          game: { id: "ff1" },
+          steamBuildId: "test-build-1",
+          failures: [],
+        },
+        null,
+        2,
+      )}\n`,
+    ),
     writeFile(
       join(master, "weapon.csv"),
       "id,equip_job_group_id,parts_group_id,attack\n" + "1,1,1,5\n" + "2,1,1,10\n" + "3,2,1,20\n",
@@ -117,7 +134,7 @@ async function equipmentWorld(t: test.TestContext): Promise<EquipmentWorld> {
     items: [...data.items, stronger, prohibited],
     indexes: { ...data.indexes, items: itemIndex },
   };
-  process.env.FFPR_DEPS = temporary;
+  process.env.FFPR_GAME_EXPORT = temporary;
   const baseMember = testParty()[0];
   assert.ok(baseMember);
   const member: PartyMemberState = {

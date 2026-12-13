@@ -4,7 +4,7 @@ import { isRecord } from "../../../src/shared/index.ts";
 import { parseMapCsv, type InlineScript, type MapResource } from "../../../src/data/index.ts";
 
 export const FIXTURE_DEPS = join(import.meta.dirname, "..", "..", "fixtures", "data", "deps");
-export const FIXTURE_FILES = join(FIXTURE_DEPS, "ff1", "files");
+export const FIXTURE_FILES = join(FIXTURE_DEPS, "ff1", "export");
 
 export async function fixtureJson(path: string): Promise<unknown> {
   return JSON.parse(await readFile(join(FIXTURE_FILES, path), "utf8")) as unknown;

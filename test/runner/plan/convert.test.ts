@@ -15,6 +15,7 @@ const FIXTURE_DEPS = join(import.meta.dirname, "..", "..", "fixtures", "runner",
 const PLAN_PATH = join(FIXTURE_DEPS, "v1-plan.json");
 
 process.env.FFPR_DEPS = FIXTURE_DEPS;
+process.env.FFPR_GAME_EXPORT = FIXTURE_DEPS;
 
 async function fixturePlan(): Promise<Record<string, unknown>> {
   const parsed: unknown = JSON.parse(await readFile(PLAN_PATH, "utf8"));

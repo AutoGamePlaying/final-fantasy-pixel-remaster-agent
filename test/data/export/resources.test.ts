@@ -157,5 +157,5 @@ void test("monster rewards accept aliases and party ABP uses frequency then smal
 });
 
 void test("fixture paths contain only the fabricated FF1 tree", () => {
-  assert.ok(FIXTURE_FILES.endsWith(join("ff1", "files")));
+  assert.ok(FIXTURE_FILES.endsWith(join("ff1", "export")));
 });

@@ -31,7 +31,7 @@ import { data, FIXTURE_DEPS as GATE_DEPS, graph } from "../../planner/gate/helpe
 const temp = await mkdtemp(join(tmpdir(), "ffpr-dsh-runner-"));
 await cp(GATE_DEPS, temp, { recursive: true });
 await rm(join(temp, "run"), { recursive: true, force: true });
-const env: NodeJS.ProcessEnv = { FFPR_DEPS: temp };
+const env: NodeJS.ProcessEnv = { FFPR_DEPS: temp, FFPR_GAME_EXPORT: temp };
 after(async () => {
   await rm(temp, { recursive: true, force: true });
 });
@@ -352,7 +352,7 @@ async function depsCopy(): Promise<NodeJS.ProcessEnv> {
   const root = await mkdtemp(join(temp, "deps-"));
   await cp(GATE_DEPS, root, { recursive: true });
   await rm(join(root, "run"), { recursive: true, force: true });
-  return { FFPR_DEPS: root };
+  return { FFPR_DEPS: root, FFPR_GAME_EXPORT: root };
 }
 
 function unusedAssembly(counter: { sim: number; live: number }): {

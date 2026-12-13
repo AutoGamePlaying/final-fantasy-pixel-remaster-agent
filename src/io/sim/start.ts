@@ -72,11 +72,12 @@ export async function loadStartState(
   const path = startFilePath(game, options.env);
   const raw = await readStartJson(path, options.signal);
   const parsed = parseStartFile(raw, game, path);
-  const data = options.data ?? (await loadGameData(game, { signal: options.signal }));
+  const data =
+    options.data ?? (await loadGameData(game, { env: options.env, signal: options.signal }));
   if (data.game !== game) {
     throw new Error(`要装载 ${game} 的开局状态，实际数据属于 ${data.game}`);
   }
-  const repository = new GameRepository(data);
+  const repository = new GameRepository(data, options.env);
   const position = resolvePosition(parsed.position, repository);
   const vehicle = resolveVehicle(parsed.vehicle, repository);
   for (const item of parsed.items) {

@@ -8,11 +8,12 @@ import { loadStartState } from "../../../src/io/sim/start.ts";
 export const SIM_FIXTURE_DEPS = join(import.meta.dirname, "..", "..", "fixtures", "io", "sim");
 
 export function fixtureEnv(): NodeJS.ProcessEnv {
-  return { ...process.env, FFPR_DEPS: SIM_FIXTURE_DEPS };
+  return { ...process.env, FFPR_DEPS: SIM_FIXTURE_DEPS, FFPR_GAME_EXPORT: SIM_FIXTURE_DEPS };
 }
 
 export async function fixtureGameData(): Promise<GameData> {
   process.env.FFPR_DEPS = SIM_FIXTURE_DEPS;
+  process.env.FFPR_GAME_EXPORT = SIM_FIXTURE_DEPS;
   return await loadGameData("ff1");
 }
 
