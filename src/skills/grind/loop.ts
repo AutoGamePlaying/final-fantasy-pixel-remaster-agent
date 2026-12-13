@@ -15,7 +15,14 @@ import type { Cell, GameData } from "../../data/index.ts";
 import { healParty, type HealPartyResult } from "../recovery/index.ts";
 import { sleepAtInn, type InnPoint, type SleepAtInnResult } from "../recovery/index.ts";
 import { regular, type BattleHooks } from "../battle/fight/index.ts";
-import { readPosition, navigate, type MoveSession, type NavigateResult } from "../move/index.ts";
+import {
+  createMoveSession,
+  readPosition,
+  navigate,
+  type MoveMode,
+  type MoveSession,
+  type NavigateResult,
+} from "../move/index.ts";
 import type { NavigateOptions } from "../move/index.ts";
 import { travelToCell } from "../travel/index.ts";
 import { readSnapshot, needsRest, type GrindSnapshot } from "./state.ts";
@@ -29,7 +36,7 @@ import {
   type GrindTarget,
   type TargetProgress,
 } from "./targets.ts";
-import { ensureOnFoot, nearbyCells, nextCell } from "./walk.ts";
+import { ensureOnFoot, GrindPacer } from "./walk.ts";
 
 export const DEFAULT_GRIND_MINUTES = 20;
 export const DEFAULT_GRIND_REST_HP_PERCENT = 40;
@@ -155,6 +162,10 @@ export type GrindReport = GrindDone | GrindBudget | GrindBlocked | GrindUnknown;
 
 function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+function sameCell(left: Cell | null, right: Cell | null): boolean {
+  return left !== null && right !== null && left[0] === right[0] && left[1] === right[1];
 }
 
 function positive(value: number, name: string, allowZero = false): number {
@@ -441,7 +452,9 @@ export async function grind(
             : { missableMonsterIds: options.missableMonsterIds }),
         });
   let lastScore = progress.score;
-  let turn = 0;
+  const session = options.session ?? createMoveSession();
+  const moveMode: MoveMode = ride === "Ship" ? "ship" : "walk";
+  const pacer = new GrindPacer();
   const move = context.move ?? navigate;
   const recover = context.recover ?? ((game, opts) => defaultRecover(game, opts, say));
   const travel =
@@ -484,6 +497,7 @@ export async function grind(
       }
       snapshot = rested.snapshot;
       counters.rests += 1;
+      pacer.resetLine();
       continue;
     }
 
@@ -503,14 +517,20 @@ export async function grind(
     if (here === null) {
       return reports.unknown(snapshot, "position", "位置回复里没有格子");
     }
-    const candidates = nearbyCells(here, liveTable?.region ?? null).filter(
-      (cell) => !exitCells.has(`${cell[0]},${cell[1]}`),
-    );
-    const target = nextCell(candidates, turn);
-    turn += 1;
-    if (target === null) {
+    const plan = await pacer.chooseTarget(io, {
+      mapId: options.mapId,
+      here,
+      data: context.data,
+      exitCells,
+      region: liveTable?.region ?? null,
+      mode: moveMode,
+      session,
+      say,
+    });
+    if (plan === null) {
       return reports.blocked(snapshot, "no-step", "附近没有能走的格子,走不过去,先停下", progress);
     }
+    const target = plan.target;
 
     let fightCalls = 0;
     const battle = { wiped: false };
@@ -528,7 +548,7 @@ export async function grind(
       moved = await move(io, target, {
         data: context.data,
         expectedMapId: options.mapId,
-        ...(options.session === undefined ? {} : { session: options.session }),
+        session,
         ...(options.battle === undefined ? {} : { battle: options.battle }),
         fight,
         say,
@@ -547,6 +567,13 @@ export async function grind(
       return reports.blocked(snapshot, "wiped", "战斗里全员倒下,停下", progress);
     }
     if (battlesThisMove > 0) {
+      pacer.recordOutcome({
+        mode: plan.mode,
+        target,
+        reached: moved.kind === "arrived" && sameCell(moved.cell, target),
+        blocked: false,
+        battles: battlesThisMove,
+      });
       counters.battles += battlesThisMove;
       counters.blockedSteps = 0;
       const read = await readSnapshot(io);
@@ -618,12 +645,26 @@ export async function grind(
             progress,
           );
         }
+        pacer.recordOutcome({
+          mode: plan.mode,
+          target,
+          reached: sameCell(moved.cell, target),
+          blocked: false,
+          battles: 0,
+        });
         counters.blockedSteps = 0;
         continue;
       case "blocked": {
         if (moved.reason === "battle-failed") {
           return reports.blocked(snapshot, "battle-failed", moved.detail, progress);
         }
+        pacer.recordOutcome({
+          mode: plan.mode,
+          target,
+          reached: false,
+          blocked: true,
+          battles: 0,
+        });
         counters.blockedSteps += 1;
         if (counters.blockedSteps >= maxBlocked) {
           return reports.blocked(
