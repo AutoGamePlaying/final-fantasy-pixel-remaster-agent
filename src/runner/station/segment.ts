@@ -46,6 +46,17 @@ function logContext(
   };
 }
 
+export interface SegmentRunOptions {
+  /** Awaited before each station starts (excluding the first when already gated by chapter). */
+  readonly beforeStation?: (
+    at: { readonly segment: number; readonly station: number },
+    signal?: AbortSignal,
+  ) => Promise<void>;
+  readonly signal?: AbortSignal;
+  /** True when the chapter loop already awaited `beforeStation` for this segment's first station. */
+  readonly firstStationGated?: boolean;
+}
+
 /**
  * Run one segment's stations in plan order. A required station's retryable failure is retried
  * up to the policy's count; an optional failure becomes a skip and the next station runs. A
@@ -58,6 +69,7 @@ function logContext(
 export async function runSegment(
   context: RunnerContext,
   segment: SegmentPlan,
+  options: SegmentRunOptions = {},
 ): Promise<SegmentOutcome> {
   const stationContext = withSegment(context, segment);
   context.log.record({
@@ -70,6 +82,20 @@ export async function runSegment(
   const prep = await prepareSegment(context, segment);
   const stations: StationRun[] = [];
   for (const [position, station] of segment.stations.entries()) {
+    if (
+      options.beforeStation !== undefined &&
+      !(position === 0 && options.firstStationGated === true)
+    ) {
+      await options.beforeStation(
+        { segment: segment.index, station: station.index },
+        options.signal,
+      );
+      if (options.signal?.aborted === true) {
+        const error = new Error("站前闸门等待期间收到取消");
+        error.name = "AbortError";
+        throw error;
+      }
+    }
     let attempts = 0;
     let result: StationOutcome;
     // 11-24 live: the pirate ship scene (a story station) ends in the helm offer, a choice the

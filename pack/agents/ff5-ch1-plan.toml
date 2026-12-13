@@ -10,6 +10,8 @@ name = "FF5 第 1 章规划"
 description = "为 FF5 第 1 章编写整章计划并在假游戏预跑，只读事实和攻略，不操作游戏"
 system_prompt_file = "prompts/ff5-ch1-plan-system.md"
 task_file = "prompts/ff5-ch1-plan-task.md"
+# Full-chapter planning uses highest reasoning effort (11-11 decision).
+reasoning_effort = "max"
 # Full-chapter planning accumulates long fact sheets and walkthrough text; enable compaction to summarize earlier large tool outputs.
 compaction = true
 

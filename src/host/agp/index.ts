@@ -4,4 +4,5 @@
  */
 
 export * from "./protocol.ts";
+export * from "./stepper.ts";
 export * from "./module.ts";

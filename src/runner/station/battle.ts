@@ -7,7 +7,7 @@
  * context carries a `BattleLog`, every fight also writes one record (boss fights marked boss).
  */
 
-import { bossGroupById, encounterGroupById } from "../../data/index.ts";
+import { bossGroupById, encounterGroupById, type EncounterGroup } from "../../data/index.ts";
 import type { GameIO, Sample } from "../../io/index.ts";
 import { createGameClient } from "../../io/index.ts";
 import type { BattleUnit as SampleUnit, PartyMember } from "../../io/index.ts";
@@ -152,16 +152,31 @@ async function tableForBattle(
  * "哥布林" in the prologue); otherwise the bridge's monster `Boss` bit decides, which also covers
  * random encounters. The plan's group hint is only used when the sample has no group id.
  */
+/** Whether any readable enemy on screen is one of the group's monsters; unreadable means yes. */
+function enemiesMatchGroup(group: EncounterGroup, sample: Sample): boolean {
+  const onScreen = enemyNames(sample.battle?.enemies ?? null);
+  const expected = (group.monsterNames ?? []).flatMap((name) => (name === null ? [] : [name]));
+  if (onScreen.length === 0 || expected.length === 0) return true;
+  return onScreen.some((name) => expected.includes(name));
+}
+
 export function battleIsBoss(
   context: Pick<StationContext, "data" | "graph">,
   options: Pick<FightCurrentOptions, "groupId">,
   sample: Sample,
 ): boolean {
-  const groupId = sample.battle?.groupId ?? options.groupId;
+  const sampleGroupId = sample.battle?.groupId ?? null;
+  const groupId = sampleGroupId ?? options.groupId;
   const eventId = sample.battle?.eventId;
   if (groupId !== undefined) {
     const graph = context.graph ?? null;
-    if (bossGroupById(context.data, groupId, graph).value !== undefined) {
+    const bossGroup = bossGroupById(context.data, groupId, graph).value;
+    if (bossGroup !== undefined) {
+      // 12-14 live: next to the Wind Shrine 3F trigger a random 黑哥布林/白蛇 fight took the station's
+      // group hint (440) because the bridge sent no group, so the boss station reported 巨翼猛禽
+      // beaten and chapter 1 segment 11 found the stairs still closed. A hinted group must also
+      // match the enemies on screen when both name lists are readable.
+      if (sampleGroupId === null && !enemiesMatchGroup(bossGroup, sample)) return false;
       // The fake game marks a random encounter with an explicit null; it is not the story boss.
       // The live bridge does not send eventId yet, so there the group alone decides.
       return eventId !== null;

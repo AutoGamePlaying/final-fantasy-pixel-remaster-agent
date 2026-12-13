@@ -1,15 +1,21 @@
 /**
- * FFPR game-module implementation for AGP (`../agp/docs/game-protocol.md`, task 95).
+ * FFPR game-module implementation for AGP (`../agp/docs/game-protocol.md`, tasks 95 & 105).
  *
  * Exposes the exact same four planning tools, descriptions, JSON Schemas, timeouts, chapter
  * ownership guard, static data gate, and fake-game pre-run as the dsh plugin (`src/host/dsh/`),
- * over AGP's JSON-RPC surface. Execution under AGP is deferred to a separate task, so only
- * `execute: "none"` (validate, pre-run, and save the plan offline) is accepted here.
+ * over AGP's JSON-RPC surface. When started with `--execute sim` or `--execute live`, it also
+ * exposes the hidden action tool `run_chapter_step`, which AGP calls repeatedly after planning
+ * to advance the approved chapter plan one station at a time.
  */
 
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { byKey, describeError, isRecord, REPO } from "../../shared/index.ts";
+import type {
+  ChapterRuntimeAssembly,
+  ChapterRuntimeFactory,
+  ExecuteMode,
+} from "../chapter-exec.ts";
 import { ChapterGate, checkChapterToolGuard, type ChapterOwner } from "../dsh/gate.ts";
 import { PlanningService, type SubmitOutcome } from "../dsh/planning.ts";
 import {
@@ -41,6 +47,12 @@ import {
   type ToolsCallResult,
   type ToolsListResult,
 } from "./protocol.ts";
+import {
+  ChapterStepper,
+  RUN_CHAPTER_STEP_DESCRIPTOR,
+  RUN_CHAPTER_STEP_TOOL_NAME,
+  type ExecutionSessionSummary,
+} from "./stepper.ts";
 
 /**
  * Stable version of the planning tool surface exposed to AGP.
@@ -56,7 +68,7 @@ export interface PlanningModuleService extends PlanningToolService {
 
 export interface AgpModuleOptions {
   readonly game: string;
-  /** Execution switch; only `"none"` is supported here (`"sim"` and `"live"` throw on startup). */
+  /** Execution switch: `"none"` (default), `"sim"`, or `"live"`. */
   readonly execute?: string;
   readonly env?: NodeJS.ProcessEnv;
   readonly moduleVersion?: string;
@@ -67,6 +79,15 @@ export interface AgpModuleOptions {
   readonly service?: PlanningModuleService;
   /** Test seam: share a `ChapterGate` with the default `PlanningService`. */
   readonly gate?: ChapterGate;
+  /** Test seam: alternate chapter plan file path. */
+  readonly planPath?: string;
+  /** Test seam: alternate chapter progress file path. */
+  readonly progressPath?: string;
+  /** Test seam: single runtime factory replacing both sim and live IO assembly. */
+  readonly runtime?: ChapterRuntimeFactory;
+  /** Test seam: mode-specific runtime assemblies. */
+  readonly assembly?: ChapterRuntimeAssembly;
+  readonly now?: () => Date;
   /** Diagnostic sink (written to stderr in the CLI; never receives protocol payloads). */
   readonly log?: (message: string) => void;
 }
@@ -92,15 +113,11 @@ function toolErrorText(error: unknown): string {
   return error instanceof Error ? error.message || error.name : String(error);
 }
 
-/** Validate the execution switch: AGP planning modules only save accepted plans (`none`). */
-export function assertAgpExecuteMode(execute: string | undefined): "none" {
+/** Validate the execution switch: accepts `none` (default), `sim`, or `live`. */
+export function assertAgpExecuteMode(execute: string | undefined): ExecuteMode {
   if (execute === undefined || execute === "none") return "none";
-  if (execute === "sim" || execute === "live") {
-    throw new Error(
-      `AGP 模块只支持 execute=none（只保存计划，不起执行器），收到「${execute}」；AGP 下的章执行另有任务。`,
-    );
-  }
-  throw new Error(`不认识的 execute 模式「${execute}」，AGP 模块只支持 none。`);
+  if (execute === "sim" || execute === "live") return execute;
+  throw new Error(`不认识的 execute 模式「${execute}」，AGP 模块只支持 none、sim、live。`);
 }
 
 let cachedPackageVersion: Promise<string> | undefined;
@@ -125,13 +142,19 @@ function loadPackageVersion(signal?: AbortSignal): Promise<string> {
   return cachedPackageVersion;
 }
 
-function createDefaultService(game: string, options: AgpModuleOptions): PlanningService {
+function createDefaultService(
+  game: string,
+  execute: ExecuteMode,
+  options: AgpModuleOptions,
+): PlanningService {
   const gate = options.gate ?? new ChapterGate();
   return new PlanningService({
     game,
     gate,
-    execute: "none",
+    execute,
     ...(options.env === undefined ? {} : { env: options.env }),
+    ...(options.planPath === undefined ? {} : { planPath: options.planPath }),
+    ...(options.progressPath === undefined ? {} : { progressPath: options.progressPath }),
     preflight: ({ data, graph }) =>
       new SimChapterPreflight({
         game,
@@ -205,9 +228,11 @@ function formatSessionSummary(stats: SessionSubmissionStats): string {
   );
 }
 
-function buildSessionReport(stats: SessionSubmissionStats): SessionReport {
-  const goalMet = stats.submissions === 0 ? null : stats.accepted > 0;
-  const metrics: Record<string, number> = {
+function buildSessionReport(
+  stats: SessionSubmissionStats,
+  execution: ExecutionSessionSummary | null = null,
+): SessionReport {
+  const planningMetrics: Record<string, number> = {
     submissions: stats.submissions,
     rejections: stats.rejections,
     accepted: stats.accepted,
@@ -215,10 +240,24 @@ function buildSessionReport(stats: SessionSubmissionStats): SessionReport {
       ? { accepted_chapter: stats.acceptedChapter }
       : {}),
   };
+  if (execution !== null) {
+    return {
+      goal_met: execution.done,
+      summary: execution.summary,
+      metrics: {
+        ...planningMetrics,
+        stations_done: execution.stationsDone,
+        stations_total: execution.stationsTotal,
+        segments_done: execution.segmentsDone,
+        blocked: execution.blocked ? 1 : 0,
+      },
+    };
+  }
+  const goalMet = stats.submissions === 0 ? null : stats.accepted > 0;
   return {
     goal_met: goalMet,
     summary: formatSessionSummary(stats),
-    metrics,
+    metrics: planningMetrics,
   };
 }
 
@@ -244,29 +283,49 @@ function trackSubmissions(service: PlanningModuleService): PlanningToolService<S
 
 export class AgpGameModule implements AgpProtocolHandler {
   readonly game: string;
+  readonly execute: ExecuteMode;
   private readonly service: PlanningModuleService;
   private readonly specs: readonly PlanningToolSpec<SubmitAttempt>[];
   private readonly specByName: ReadonlyMap<string, PlanningToolSpec<SubmitAttempt>>;
   private readonly moduleVersion: string | undefined;
   private readonly log: ((message: string) => void) | undefined;
+  private readonly stepperFactory: (() => ChapterStepper) | null;
+  private stepper: ChapterStepper | null;
   private activeRunId: string | null = null;
   private sessionStats: SessionSubmissionStats = emptySessionStats();
 
   constructor(options: AgpModuleOptions) {
     const normalized = byKey(options.game).key;
     const execute = assertAgpExecuteMode(options.execute);
-    const service = options.service ?? createDefaultService(normalized, options);
+    const service = options.service ?? createDefaultService(normalized, execute, options);
     const specs = planningToolSpecs<SubmitAttempt>(trackSubmissions(service), {
       toolTimeoutMs: options.toolTimeoutMs ?? DEFAULT_TOOL_TIMEOUT_MS,
       submitTimeoutMs: options.submitTimeoutMs ?? DEFAULT_SUBMIT_TIMEOUT_MS,
       execute,
     });
     this.game = normalized;
+    this.execute = execute;
     this.service = service;
     this.specs = specs;
     this.specByName = new Map(specs.map((spec) => [spec.name, spec]));
     this.moduleVersion = options.moduleVersion;
     this.log = options.log;
+    this.stepperFactory =
+      execute === "none"
+        ? null
+        : () =>
+            new ChapterStepper({
+              game: normalized,
+              execute,
+              ...(options.env === undefined ? {} : { env: options.env }),
+              ...(options.planPath === undefined ? {} : { planPath: options.planPath }),
+              ...(options.progressPath === undefined ? {} : { progressPath: options.progressPath }),
+              ...(options.runtime === undefined ? {} : { runtime: options.runtime }),
+              ...(options.assembly === undefined ? {} : { assembly: options.assembly }),
+              ...(options.now === undefined ? {} : { now: options.now }),
+              ...(options.log === undefined ? {} : { warn: options.log }),
+            });
+    this.stepper = this.stepperFactory === null ? null : this.stepperFactory();
   }
 
   currentRunId(): string | null {
@@ -316,10 +375,24 @@ export class AgpGameModule implements AgpProtocolHandler {
         timeout_ms: spec.timeoutMs,
       };
     });
+    if (this.execute !== "none") {
+      tools.push(RUN_CHAPTER_STEP_DESCRIPTOR);
+    }
     return Promise.resolve({ tools });
   }
 
   async callTool(params: ToolsCallParams, signal?: AbortSignal): Promise<ToolsCallResult> {
+    if (params.name === RUN_CHAPTER_STEP_TOOL_NAME && this.stepper !== null) {
+      if (!isRecord(params.args) || Object.keys(params.args).length > 0) {
+        throw new AgpRpcError(
+          JSONRPC_ERROR_CODES.invalidParams,
+          "run_chapter_step 不接受参数，args 必须是空对象 {}",
+        );
+      }
+      const result = await this.stepper.step(signal);
+      await this.service.refreshOwner?.(signal);
+      return result;
+    }
     const spec = this.specByName.get(params.name);
     if (spec === undefined) {
       throw new AgpRpcError(JSONRPC_ERROR_CODES.invalidParams, `未知工具：${params.name}`);
@@ -371,6 +444,8 @@ export class AgpGameModule implements AgpProtocolHandler {
   }
 
   async startSession(params: SessionStartParams, signal?: AbortSignal): Promise<EmptyResult> {
+    await this.stepper?.stop();
+    this.stepper = this.stepperFactory === null ? null : this.stepperFactory();
     this.activeRunId = params.session.run_id;
     this.sessionStats = emptySessionStats();
     await this.service.refreshOwner?.(signal);
@@ -380,15 +455,29 @@ export class AgpGameModule implements AgpProtocolHandler {
     return {};
   }
 
-  endSession(): Promise<SessionEndResult> {
-    const report = buildSessionReport(this.sessionStats);
+  async endSession(signal?: AbortSignal): Promise<SessionEndResult> {
+    const stepper = this.stepper;
+    let execution: ExecutionSessionSummary | null = null;
+    if (stepper !== null) {
+      await stepper.stop();
+      if (stepper.wasInvoked()) {
+        execution = stepper.sessionSummary();
+      }
+      await this.service.refreshOwner?.(signal);
+    }
+    const report = buildSessionReport(this.sessionStats, execution);
     if (this.activeRunId !== null) {
       this.log?.(
         `会话结束：game=${this.game} run_id=${this.activeRunId} goal_met=${String(report.goal_met)}`,
       );
       this.activeRunId = null;
     }
-    return Promise.resolve({ report });
+    return { report };
+  }
+
+  /** Abort and wait for any active background chapter execution on process exit. */
+  async dispose(): Promise<void> {
+    await this.stepper?.stop();
   }
 }
 

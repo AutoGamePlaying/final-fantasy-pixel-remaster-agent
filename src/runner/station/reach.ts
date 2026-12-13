@@ -122,6 +122,32 @@ function travelOutcome(result: TravelResult): ReachOutcome {
   if (result.stop.kind === "interact-handoff") {
     return { kind: "handoff", handoff: result.stop.handoff, detail: result.detail };
   }
+  if (
+    result.stop.kind === "story" &&
+    result.stop.state === "choice" &&
+    result.stop.choice !== undefined
+  ) {
+    const handoff: InteractHandoff = {
+      kind: "handoff",
+      reason: "choice",
+      scene: {
+        kind: "choice",
+        state: "Message",
+        map: result.mapId,
+        choice: result.stop.choice,
+      },
+      target: {
+        kind: "event",
+        mapId: result.mapId ?? 0,
+        cell: result.cell ?? [0, 0],
+      },
+      effects: [],
+      pages: 0,
+      attempts: 0,
+      detail: result.detail,
+    };
+    return { kind: "handoff", handoff, detail: result.detail };
+  }
   return {
     kind: "failed",
     reason: stopReason(result.stop),

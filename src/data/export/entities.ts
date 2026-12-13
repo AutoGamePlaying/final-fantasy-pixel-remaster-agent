@@ -277,7 +277,10 @@ export function parseEntity(
     } else if (type === 6 || type === 17) {
       const npc = npcObject(object, "entity_default.json");
       if (npc !== null) npcs.push(npc);
-    } else if (cell !== null && /セーブポイント|SavePoint/u.test(name)) {
+      // 12-14 live: Wind Shrine 2F (map 203) has type-0 `セーブポイント_1/_2` objects. They are the
+      // arrival points next to the same-named GotoMap into the sanctuary (map 204, the real type-9
+      // `SavePoint`), so the save menu stayed grey there. Eight such decoys exist in FF5.
+    } else if (type !== 0 && cell !== null && /セーブポイント|SavePoint/u.test(name)) {
       savePoints.push({
         cell,
         name,

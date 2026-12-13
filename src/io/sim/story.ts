@@ -140,7 +140,8 @@ export class SimStory {
     const labels = ["MSG_SYSTEM_099", "MSG_SYSTEM_100"].map(
       (key, index) => this.repository.messageText(key) ?? String(index),
     );
-    const options = labels.slice(0, Math.max(1, choice.mode));
+    const count = Math.max(1, choice.mode);
+    const options = Array.from({ length: count }, (_, index) => labels[index] ?? String(index));
     const fallback =
       choice.defaultChoice >= 0 && choice.defaultChoice < options.length ? choice.defaultChoice : 0;
     const question =

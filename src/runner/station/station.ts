@@ -1326,6 +1326,16 @@ async function runChoose(
     if (scene.scene.kind === "choice") {
       return await answerChoice(context, station, scene.scene.choice, []);
     }
+    // 12-13 live: after the pirate-ship story (map 198 sc_e_0013) the game was still loading the
+    // world map when chapter 1 segment 6 station 1 (choose 否 for sc_e_0014) began. The walk failed
+    // with "当前不是可交互的场面；loading", the optional station was skipped, and the helm choice
+    // appeared after the load with nothing left to answer it. Wait out the transition first.
+    if (scene.scene.kind !== "free") {
+      const settled = await settleScene(context, { initial: scene });
+      if (settled.kind === "choice") {
+        return await answerChoice(context, station, settled.choice, []);
+      }
+    }
     return failure(reached.reason, reached.detail, reached.retryable);
   }
   const acted = await interactAt(

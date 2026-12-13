@@ -582,6 +582,9 @@ async function assertAgentPreset(fileName: string, packArgs: readonly string[]):
   const agent = requireTable(parsed, "agent");
   requireNonEmptyString(agent, "name", `${fileName} [agent].name`);
   requireNonEmptyString(agent, "description", `${fileName} [agent].description`);
+  if (agent.reasoning_effort !== undefined) {
+    requireNonEmptyString(agent, "reasoning_effort", `${fileName} [agent].reasoning_effort`);
+  }
   const systemPromptFile = requireNonEmptyString(
     agent,
     "system_prompt_file",
@@ -612,6 +615,7 @@ async function assertAgentPreset(fileName: string, packArgs: readonly string[]):
     `${fileName} [budget].max_wall_clock_seconds`,
   );
 
+  let executeMode: "none" | "sim" | "live" = "none";
   if (parsed.module !== undefined) {
     const moduleOverride = requireTable(parsed, "module");
     assert.deepEqual(
@@ -626,8 +630,24 @@ async function assertAgentPreset(fileName: string, packArgs: readonly string[]):
     );
     const combinedCliArgs = [...packArgs, ...argsAppend].slice(1);
     const cliParsed = parseAgpCliArguments(combinedCliArgs);
-    assert.equal(cliParsed.execute, "none");
     assert.equal(cliParsed.help, false);
+    executeMode = cliParsed.execute;
+  }
+
+  if (parsed.execute !== undefined) {
+    const execute = requireTable(parsed, "execute");
+    requireNonEmptyString(execute, "tool", `${fileName} [execute].tool`);
+    requirePositiveInteger(execute, "max_steps", `${fileName} [execute].max_steps`);
+    if (execute.max_wall_clock_seconds !== undefined) {
+      requirePositiveInteger(
+        execute,
+        "max_wall_clock_seconds",
+        `${fileName} [execute].max_wall_clock_seconds`,
+      );
+    }
+    assert.notEqual(executeMode, "none", `${fileName} 配置了 [execute] 但模块未启用 sim/live`);
+  } else {
+    assert.equal(executeMode, "none", `${fileName} 模块启用了 ${executeMode} 但缺少 [execute]`);
   }
 }
 
@@ -637,6 +657,8 @@ void test("pack/agents/*.toml 必填字段齐全、不含 provider、且引用�
 
   const agentFiles = await listAgentFiles();
   assert.ok(agentFiles.includes("ff5-ch1-plan.toml"), "缺少 ff5-ch1-plan.toml 预设");
+  assert.ok(agentFiles.includes("ff5-ch1-sim.toml"), "缺少 ff5-ch1-sim.toml 预设");
+  assert.ok(agentFiles.includes("ff5-ch1-live.toml"), "缺少 ff5-ch1-live.toml 预设");
 
   for (const fileName of agentFiles) {
     await assertAgentPreset(fileName, packArgs);
@@ -646,7 +668,39 @@ void test("pack/agents/*.toml 必填字段齐全、不含 provider、且引用�
   const ch1Run = requireTable(ch1, "run");
   assert.equal(ch1Run.game, "ff5");
   assert.equal(ch1Run.chapter, "1");
+  assert.equal(requireTable(ch1, "agent").reasoning_effort, "max");
   assert.equal(requireTable(ch1, "agent").compaction, true);
   assert.deepEqual(requireTable(ch1, "policy").categories, ["data", "plan", "status"]);
   assert.deepEqual(requireTable(ch1, "module").args_append, ["ff5"]);
+  assert.equal(ch1.execute, undefined);
+
+  const ch1Sim = parseToml(await readFile(join(AGENTS_DIR, "ff5-ch1-sim.toml"), "utf8"));
+  assert.equal(requireTable(ch1Sim, "run").game, "ff5");
+  assert.equal(requireTable(ch1Sim, "run").chapter, "1");
+  assert.equal(requireTable(ch1Sim, "agent").reasoning_effort, "max");
+  assert.equal(requireTable(ch1Sim, "agent").compaction, true);
+  assert.deepEqual(requireTable(ch1Sim, "policy").categories, ["data", "plan", "status"]);
+  assert.deepEqual(requireTable(ch1Sim, "execute"), {
+    tool: "run_chapter_step",
+    max_steps: 500,
+  });
+  assert.deepEqual(requireTable(ch1Sim, "module").args_append, ["ff5", "--execute", "sim"]);
+
+  const ch1Live = parseToml(await readFile(join(AGENTS_DIR, "ff5-ch1-live.toml"), "utf8"));
+  const liveAgent = requireTable(ch1Live, "agent");
+  assert.equal(requireTable(ch1Live, "run").game, "ff5");
+  assert.equal(requireTable(ch1Live, "run").chapter, "1");
+  assert.equal(liveAgent.reasoning_effort, "max");
+  assert.equal(liveAgent.compaction, true);
+  assert.match(
+    requireNonEmptyString(liveAgent, "description", "ff5-ch1-live.toml [agent].description"),
+    /真实游戏/u,
+  );
+  assert.deepEqual(requireTable(ch1Live, "policy").categories, ["data", "plan", "status"]);
+  assert.deepEqual(requireTable(ch1Live, "execute"), {
+    tool: "run_chapter_step",
+    max_steps: 500,
+    max_wall_clock_seconds: 21600,
+  });
+  assert.deepEqual(requireTable(ch1Live, "module").args_append, ["ff5", "--execute", "live"]);
 });

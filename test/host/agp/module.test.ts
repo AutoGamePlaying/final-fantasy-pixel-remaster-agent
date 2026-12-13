@@ -100,28 +100,32 @@ void test("initialize 返回作品名、package.json 版本号与 ffpr-planning-
   assert.equal(state.refreshCalls, 1);
 });
 
-void test("执行开关收到 sim 或 live 时启动即报错", () => {
+void test("执行开关接受 none、sim、live，不认识的模式启动即报错", () => {
   const { service } = createFakeService();
-  for (const mode of ["sim", "live"] as const) {
-    assert.throws(
-      () => createAgpGameModule({ game: "ff5", execute: mode, service }),
-      /只支持 execute=none.*另有任务/u,
-    );
-    assert.throws(
-      () => parseAgpCliArguments(["ff5", "--execute", mode]),
-      /只支持 execute=none.*另有任务/u,
-    );
-    assert.throws(
-      () => parseAgpCliArguments(["ff5", `--execute=${mode}`]),
-      /只支持 execute=none.*另有任务/u,
-    );
+  for (const mode of ["none", "sim", "live"] as const) {
+    const gameModule = createAgpGameModule({ game: "ff5", execute: mode, service });
+    assert.equal(gameModule.execute, mode);
+    assert.deepEqual(parseAgpCliArguments(["FF5", "--execute", mode]), {
+      game: "ff5",
+      execute: mode,
+      deps: null,
+      help: false,
+    });
+    assert.deepEqual(parseAgpCliArguments(["FF5", `--execute=${mode}`]), {
+      game: "ff5",
+      execute: mode,
+      deps: null,
+      help: false,
+    });
   }
-  assert.deepEqual(parseAgpCliArguments(["FF5", "--execute", "none"]), {
-    game: "ff5",
-    execute: "none",
-    deps: null,
-    help: false,
-  });
+  assert.throws(
+    () => createAgpGameModule({ game: "ff5", execute: "auto", service }),
+    /不认识的 execute 模式.*none、sim、live/u,
+  );
+  assert.throws(
+    () => parseAgpCliArguments(["ff5", "--execute", "auto"]),
+    /不认识的 execute 模式.*none、sim、live/u,
+  );
 });
 
 void test("tools/list 的 4 个工具在名称、说明、参数和超时上与 dsh 插件逐字一致", async () => {

@@ -461,16 +461,17 @@ export function resolveTarget(
     }
     case "savePoint": {
       const found = savePointAt(data, target.mapId, target.cell);
-      if (found.value === undefined) return failed(found.reason ?? "存档点没有解析出来");
+      const point = found.value;
+      if (point === undefined) return failed(found.reason ?? "存档点没有解析出来");
       return {
         kind: "resolved",
         target: {
           kind: "savePoint",
           reference: target,
-          mapId: target.mapId,
-          cell: found.value.cell,
-          name: found.value.name,
-          point: found.value,
+          mapId: point.mapId,
+          cell: point.cell,
+          name: point.name,
+          point,
         },
       };
     }

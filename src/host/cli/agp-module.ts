@@ -1,7 +1,7 @@
 /**
  * CLI entry point for running FFPR as an AGP external game module over JSON-RPC 2.0 stdio:
  *
- *   node src/host/cli/agp-module.ts <game> [--execute none] [--deps <dir>]
+ *   node src/host/cli/agp-module.ts <game> [--execute none|sim|live] [--deps <dir>]
  *
  * Protocol lines are the ONLY output written to stdout. Console stdout methods (`log`, `info`,
  * `debug`) are redirected to stderr at startup so no library call can pollute the JSON-RPC
@@ -12,15 +12,17 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { byKey, describeError, Redactor } from "../../shared/index.ts";
 import { assertAgpExecuteMode, createAgpGameModule, serveAgpStdio } from "../agp/index.ts";
+import type { ExecuteMode } from "../chapter-exec.ts";
 
 export interface AgpCliArguments {
   readonly game: string;
-  readonly execute: "none";
+  readonly execute: ExecuteMode;
   readonly deps: string | null;
   readonly help: boolean;
 }
 
-const USAGE = "用法：node src/host/cli/agp-module.ts <ffN> [--execute none] [--deps <目录>]";
+const USAGE =
+  "用法：node src/host/cli/agp-module.ts <ffN> [--execute none|sim|live] [--deps <目录>]";
 
 function redirectConsoleStdoutToStderr(): void {
   const writeStderr = (...args: unknown[]): void => {
@@ -117,6 +119,7 @@ async function main(): Promise<void> {
     try {
       await serveAgpStdio(process.stdin, process.stdout, gameModule, controller.signal);
     } finally {
+      await gameModule.dispose();
       process.off("SIGINT", abort);
       process.off("SIGTERM", abort);
     }

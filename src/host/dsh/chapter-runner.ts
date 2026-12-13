@@ -23,34 +23,37 @@
 import type { Agent } from "@deepseek-ai/dsh-agent";
 import type { GoalId, GoalView } from "@deepseek-ai/dsh-goal/types";
 import { createUserMessage, type ContextFormed } from "@deepseek-ai/dsh-llm";
-import { loadFlagGraph, loadGameData, type FlagGraph, type GameData } from "../../data/index.ts";
-import type { GameIO } from "../../io/index.ts";
-import { BridgeLink } from "../../io/live/bridge.ts";
-import { createLiveGameIO } from "../../io/live/live-io.ts";
-import { loadMachine } from "../../io/live/machine.ts";
-import { GameState } from "../../io/sim/index.ts";
 import {
   abortChapter,
-  blockChapter,
   chapterPlanPath,
   chapterProgressPath,
-  createRunnerContext,
-  executeChapter,
   newChapterProgress,
   readChapterPlan,
   readChapterProgress,
-  RunLogger,
-  runFile,
   saveChapterProgress,
   type ChapterPlan,
   type ChapterProgress,
   type ChapterRunResult,
 } from "../../runner/index.ts";
-import { describeError, isMissingFile } from "../../shared/index.ts";
-import { loadPreflightStart, preflightRunFile, saveChapterEndState } from "../preflight.ts";
-import { openSimGame } from "../sim-io.ts";
+import { describeError } from "../../shared/index.ts";
+import {
+  defaultChapterRuntimeAssembly,
+  recordChapterExecutionFailure,
+  runChapterExecution,
+  type ChapterRuntime,
+  type ChapterRuntimeAssembly,
+  type ChapterRuntimeContext,
+  type ChapterRuntimeFactory,
+  type ExecuteMode,
+} from "../chapter-exec.ts";
 import { ChapterGate, type ChapterOwner } from "./gate.ts";
-import type { ExecuteMode } from "./config.ts";
+
+export type {
+  ChapterRuntime,
+  ChapterRuntimeAssembly,
+  ChapterRuntimeContext,
+  ChapterRuntimeFactory,
+};
 
 declare module "@deepseek-ai/dsh-llm" {
   interface MessageSourceMap {
@@ -63,31 +66,6 @@ export interface GoalServiceLike {
   get(agent: Agent): GoalView | undefined;
   disarm(agent: Agent): GoalView | undefined;
   resume(agent: Agent, ref: { readonly id: GoalId; readonly revision: number }): GoalView;
-}
-
-/** What `executeChapter` needs from the game: the IO, loaded data and script flags. */
-export interface ChapterRuntime {
-  readonly io: GameIO;
-  readonly data: GameData;
-  readonly graph: FlagGraph | null;
-  /** Present for a fake-game run; the runner writes it as the chapter's end snapshot. */
-  readonly state?: GameState;
-}
-
-export interface ChapterRuntimeContext {
-  readonly plan: ChapterPlan;
-  readonly signal: AbortSignal;
-}
-
-/** One IO assembly per run; production uses io/live or host/sim-io, tests may inject either. */
-export type ChapterRuntimeFactory = (
-  context: ChapterRuntimeContext,
-) => Promise<ChapterRuntime> | ChapterRuntime;
-
-/** The two IO assemblies; `execute=none` uses neither. */
-export interface ChapterRuntimeAssembly {
-  readonly sim: ChapterRuntimeFactory;
-  readonly live: ChapterRuntimeFactory;
 }
 
 export interface ChapterRunnerOptions {
@@ -164,72 +142,6 @@ export function chapterRunnerFor(game: string): ChapterRunner | undefined {
   return runnerTable().get(game.toLowerCase());
 }
 
-function errorText(error: unknown): string {
-  return error instanceof Error ? error.message || error.name : String(error);
-}
-
-function abortText(signal: AbortSignal, fallback: string): string {
-  const reason: unknown = signal.reason;
-  if (reason instanceof Error && reason.message !== "") return reason.message;
-  return fallback;
-}
-
-async function loadRuntimeData(
-  game: string,
-  env: NodeJS.ProcessEnv,
-  signal: AbortSignal,
-): Promise<{ readonly data: GameData; readonly graph: FlagGraph | null }> {
-  const graphPromise = loadFlagGraph(game, env).catch((error: unknown) => {
-    signal.throwIfAborted();
-    if (isMissingFile(error)) return null;
-    throw error;
-  });
-  const [data, graph] = await Promise.all([loadGameData(game, { signal }), graphPromise]);
-  signal.throwIfAborted();
-  return { data, graph };
-}
-
-async function openLiveRuntime(
-  game: string,
-  env: NodeJS.ProcessEnv,
-  signal: AbortSignal,
-): Promise<ChapterRuntime> {
-  const [{ data, graph }, machine, link] = await Promise.all([
-    loadRuntimeData(game, env, signal),
-    loadMachine(undefined, signal),
-    BridgeLink.load({ signal }),
-  ]);
-  signal.throwIfAborted();
-  return { io: createLiveGameIO(machine, link, signal, { game }), data, graph };
-}
-
-/**
- * A fake-game run starts where the previous chapter ended: chapter 1 from the new-game file,
- * later chapters from `<deps>/run/chapter-<n-1>-end-<game>.json`. There is no new-game fallback
- * for a later chapter, so a missing snapshot fails instead of running the wrong world.
- */
-async function openSimRuntime(
-  game: string,
-  chapter: number,
-  env: NodeJS.ProcessEnv,
-  signal: AbortSignal,
-): Promise<ChapterRuntime> {
-  const { data, graph } = await loadRuntimeData(game, env, signal);
-  const start = await loadPreflightStart({ game, chapter, data, env, signal });
-  if (!(start.state instanceof GameState)) {
-    throw new Error(`第 ${chapter} 章的假游戏起始状态不是 GameState：${start.label}`);
-  }
-  const opened = await openSimGame({ game, data, graph, state: start.state, signal, env });
-  return { io: opened.io, data, graph, state: opened.state };
-}
-
-function defaultAssembly(game: string, env: NodeJS.ProcessEnv): ChapterRuntimeAssembly {
-  return {
-    sim: ({ plan, signal }) => openSimRuntime(game, plan.chapter, env, signal),
-    live: ({ signal }) => openLiveRuntime(game, env, signal),
-  };
-}
-
 /**
  * One executor per game. `this.run` is the whole background lifetime, including the settle
  * step, so `abandon` and `dispose` can never leave a zombie promise behind.
@@ -239,7 +151,7 @@ export function createChapterRunner(options: ChapterRunnerOptions): ChapterRunne
   const gate = options.gate;
   const execute = options.execute;
   const env = options.env ?? process.env;
-  const assembly = options.assembly ?? defaultAssembly(game, env);
+  const assembly = options.assembly ?? defaultChapterRuntimeAssembly(game, env);
   const planPath = options.planPath ?? chapterPlanPath(game, env);
   const progressPath = options.progressPath ?? chapterProgressPath(game, env);
   const now = options.now ?? (() => new Date());
@@ -324,45 +236,6 @@ export function createChapterRunner(options: ChapterRunnerOptions): ChapterRunne
     "请先 chapter_status 看进度和报告，再决定是否重新规划；" +
     "计划确实要改时，改好后用 submit_chapter_plan 重新提交，执行器会接手重跑。";
 
-  const recordFailure = async (
-    plan: ChapterPlan,
-    prior: ChapterProgress | null,
-    signal: AbortSignal,
-    error: unknown,
-  ): Promise<ChapterRunResult> => {
-    const stamp = now().toISOString();
-    let persisted = prior;
-    try {
-      persisted = await readChapterProgress(game, progressPath);
-    } catch (readError) {
-      warn(`读章进度失败，按内存状态记录中止/阻塞：${describeError(readError)}`);
-    }
-    const base = persisted ?? newChapterProgress(plan, { game, now: stamp });
-    const detail = signal.aborted
-      ? `执行被打断：${abortText(signal, errorText(error))}`
-      : `执行器出错：${errorText(error)}`;
-    const next = signal.aborted
-      ? abortChapter(base, detail, stamp)
-      : blockChapter(base, detail, stamp);
-    try {
-      // The run signal is already aborted here; a final local write without it is the only
-      // way to leave the on-disk state truthful. The write stays atomic in the plan store.
-      await saveChapterProgress(game, next, progressPath);
-    } catch (writeError) {
-      warn(`章进度没写成：${describeError(writeError)}`);
-    }
-    const blocked = signal.aborted
-      ? null
-      : { segment: base.segment, station: null, reason: detail };
-    return {
-      status: signal.aborted ? "aborted" : "blocked",
-      progress: next,
-      blocked,
-      detail,
-      resumed: prior !== null,
-    };
-  };
-
   const settle = (plan: ChapterPlan, result: ChapterRunResult, owner: Agent | undefined): void => {
     gate.adopt(plan, result.progress);
     if (abandoned) return;
@@ -393,61 +266,33 @@ export function createChapterRunner(options: ChapterRunnerOptions): ChapterRunne
   ): Promise<void> => {
     let result: ChapterRunResult;
     try {
-      const runtime =
-        options.runtime !== undefined
-          ? await options.runtime({ plan, signal: stop.signal })
-          : await (execute === "live" ? assembly.live : assembly.sim)({
-              plan,
-              signal: stop.signal,
-            });
-      stop.signal.throwIfAborted();
-      const logger = new RunLogger({
+      if (execute === "none") {
+        throw new Error("execute=none：这份配置只保存计划，不在后台执行章");
+      }
+      result = await runChapterExecution({
         game,
-        file: execute === "sim" ? preflightRunFile(game, env) : runFile(game, env),
-        chapter: plan.chapter,
+        execute,
+        plan,
+        progress,
+        signal: stop.signal,
+        env,
+        progressPath,
+        ...(options.runtime === undefined ? {} : { runtime: options.runtime }),
+        assembly,
         now,
         warn,
       });
-      try {
-        const context = createRunnerContext({
-          io: runtime.io,
-          data: runtime.data,
-          log: logger,
-          policy: {
-            retries: plan.fallback.retries,
-            skipOptional: plan.fallback.skipOptional,
-            retryDelayMs: 500,
-            healBelowPct: plan.fallback.healBelowPct,
-          },
-          chapter: plan.chapter,
-          graph: runtime.graph,
-        });
-        result = await executeChapter(context, plan, progress, {
-          signal: stop.signal,
-          progressPath,
-        });
-      } finally {
-        await logger.flush();
-      }
-      // The pre-run already saved a snapshot when the plan passed, so offline planning can
-      // advance with execute=none. A fake-game execution refreshes it with the state the whole
-      // chapter really ended in; `live` has no serializable fake-game state.
-      if (result.status === "done" && execute === "sim" && runtime.state !== undefined) {
-        try {
-          await saveChapterEndState({
-            game,
-            chapter: plan.chapter,
-            state: runtime.state,
-            env,
-            signal: stop.signal,
-            now,
-          });
-        } catch (error) {
-          warn(`第 ${plan.chapter} 章跑完，但终局快照没写成：${describeError(error)}`);
-        }
-      }
     } catch (error) {
-      result = await recordFailure(plan, progress, stop.signal, error);
+      result = await recordChapterExecutionFailure({
+        game,
+        plan,
+        prior: progress,
+        progressPath,
+        signal: stop.signal,
+        error,
+        now,
+        warn,
+      });
     }
     try {
       settle(plan, result, owner);

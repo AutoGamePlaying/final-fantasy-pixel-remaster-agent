@@ -45,6 +45,7 @@ const GUIDE_DEPS = join(
 // loadGameData reads FFPR_DEPS from process.env (no env option), so point the whole test file at
 // the invented gate fixtures. Node's test runner gives each file its own process.
 process.env.FFPR_DEPS = GATE_DEPS;
+process.env.FFPR_GAME_EXPORT = GATE_DEPS;
 
 const temp = await mkdtemp(join(tmpdir(), "ffpr-dsh-"));
 after(async () => {
@@ -106,7 +107,7 @@ function service(
     game: "ff5",
     gate,
     execute: "sim",
-    env: { ...process.env, FFPR_DEPS: GATE_DEPS },
+    env: { ...process.env, FFPR_DEPS: GATE_DEPS, FFPR_GAME_EXPORT: GATE_DEPS },
     planPath: join(temp, `${name}-plan.json`),
     progressPath: join(temp, `${name}-progress.json`),
     preflight: () => preflight,
@@ -195,8 +196,9 @@ void test("提交通过时原子保存、章状态变成等待执行，并拒绝
 
   const guard = chapterToolGuard(() => planning.owner());
   assert.equal(guard({ name: "chapter_status" } as never), undefined);
+  const waitingDenial = guard({ name: "read_chapter_facts" } as never);
   assert.match(
-    guard({ name: "read_chapter_facts" } as never) ?? "",
+    typeof waitingDenial === "string" ? waitingDenial : "",
     /计划已经提交，正在等执行器接手/u,
   );
 });
@@ -208,7 +210,7 @@ void test("execute=none 时计划只保存，不启动执行器，状态写明�
     game: "ff5",
     gate,
     execute: "none",
-    env: { ...process.env, FFPR_DEPS: GATE_DEPS },
+    env: { ...process.env, FFPR_DEPS: GATE_DEPS, FFPR_GAME_EXPORT: GATE_DEPS },
     planPath: join(temp, "none-plan.json"),
     progressPath: join(temp, "none-progress.json"),
     preflight: () => passedPreflight(),
@@ -282,7 +284,7 @@ void test("假游戏预跑退回时不保存，也不启动执行器", async () 
     game: "ff5",
     gate,
     execute: "sim",
-    env: { ...process.env, FFPR_DEPS: GATE_DEPS },
+    env: { ...process.env, FFPR_DEPS: GATE_DEPS, FFPR_GAME_EXPORT: GATE_DEPS },
     planPath: join(temp, "preflight-fail-plan.json"),
     progressPath: join(temp, "preflight-fail-progress.json"),
     preflight: () => failed,
@@ -316,7 +318,8 @@ void test("执行中与阻塞都拒绝其他工具，完成后放行；阻塞时
   assert.deepEqual(planning.owner(), { chapter: 1, phase: "running" });
   assert.match(await planning.status(), /第 1 章：执行中/u);
   const guard = chapterToolGuard(() => planning.owner());
-  assert.match(guard({ name: "read_guide" } as never) ?? "", /正由执行器在后台跑/u);
+  const runningDenial = guard({ name: "read_guide" } as never);
+  assert.match(typeof runningDenial === "string" ? runningDenial : "", /正由执行器在后台跑/u);
   assert.equal((await planning.submit(plan)).accepted, false);
 
   const blocked = blockChapter(running, "测试阻塞：脚本对不上", "2026-11-23T00:05:00.000Z");
@@ -324,7 +327,8 @@ void test("执行中与阻塞都拒绝其他工具，完成后放行；阻塞时
   await planning.refreshOwner();
   assert.deepEqual(planning.owner(), { chapter: 1, phase: "blocked" });
   assert.match(await planning.status(), /第 1 章：阻塞/u);
-  assert.match(guard({ name: "submit_chapter_plan" } as never) ?? "", /等待开发修复/u);
+  const blockedDenial = guard({ name: "submit_chapter_plan" } as never);
+  assert.match(typeof blockedDenial === "string" ? blockedDenial : "", /等待开发修复/u);
 
   const done = finishChapter(blocked, "2026-11-23T00:10:00.000Z");
   await writeChapterProgress("ff5", done, join(temp, "progress-progress.json"));

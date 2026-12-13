@@ -286,6 +286,43 @@ void test("脚本分支里的选项序号通过", () => {
   }
 });
 
+void test("Select(mode=0) 只写分支 1 时选项 0（是）同样通过，越界序号 2 退回", () => {
+  const modified = structuredClone(graph);
+  const singleBranchGraph: FlagGraph = {
+    ...modified,
+    nodes: modified.nodes.map((node) => {
+      if (node.entityId !== 20 || node.objectKind !== "npc") return node;
+      return {
+        ...node,
+        effects: node.effects.map((entry) =>
+          entry.effect.kind === "choice"
+            ? { ...entry, effect: { ...entry.effect, mode: 0 } }
+            : entry,
+        ),
+        reads: node.reads.filter(
+          (read) =>
+            !(
+              read.path.kind === "atom" &&
+              read.path.condition.kind === "comparison" &&
+              read.path.condition.right.kind === "immediate" &&
+              read.path.condition.right.value === 0
+            ),
+        ),
+      };
+    }),
+  };
+  const passZero = check(makePlan({ stations: [station(npc(20), "choose", { choose: 0 })] }), {
+    flagGraph: singleBranchGraph,
+  });
+  assert.equal(passZero.ok, true, reasons(passZero));
+
+  const rejectTwo = check(makePlan({ stations: [station(npc(20), "choose", { choose: 2 })] }), {
+    flagGraph: singleBranchGraph,
+  });
+  assert.equal(rejectTwo.ok, false);
+  failure(rejectTwo, "选项序号 2");
+});
+
 void test("分支里没有的选项序号退回并列出可用序号", () => {
   const result = check(makePlan({ stations: [station(event(4), "choose", { choose: 5 })] }));
   assert.equal(result.ok, false);

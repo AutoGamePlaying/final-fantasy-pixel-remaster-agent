@@ -204,7 +204,8 @@ export function resolveReference(
         return { value: null, reason: point.reason ?? "存档点不存在。" };
       return {
         value: found(target, {
-          map: mapById(data, target.mapId).value ?? null,
+          // 12-14: a sanctuary-entrance decoy resolves to the save point on the room's map.
+          map: mapById(data, point.value.mapId).value ?? null,
           cell: point.value.cell,
         }),
         reason: "",

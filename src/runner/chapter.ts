@@ -55,6 +55,11 @@ const RETRYABLE_REASONS: ReadonlySet<string> = new Set([
   "read-failed",
 ]);
 
+export interface StationGateAt {
+  readonly segment: number;
+  readonly station: number;
+}
+
 export interface ChapterOptions {
   readonly signal?: AbortSignal;
   readonly from?: ResumePosition | null;
@@ -66,6 +71,12 @@ export interface ChapterOptions {
   /** Test seam; production loads slot 20 through `skills/menu/gameover`. */
   readonly recoverGameover?: GameoverRecover;
   readonly say?: (line: string) => void;
+  /**
+   * Optional pre-station gate awaited before every station starts (including the first station
+   * and the first station of a resumed run). Aborting `signal` while waiting ends the chapter as
+   * `aborted` without marking that station failed, so the next resume starts at the same station.
+   */
+  readonly beforeStation?: (at: StationGateAt, signal?: AbortSignal) => Promise<void>;
 }
 
 export interface ChapterBlocked {
@@ -86,8 +97,12 @@ function errorText(error: unknown): string {
   return error instanceof Error ? error.message || error.name : String(error);
 }
 
+function isSignalAborted(signal: AbortSignal | undefined): boolean {
+  return signal?.aborted === true;
+}
+
 function isAbort(error: unknown, signal: AbortSignal | undefined): boolean {
-  if (signal?.aborted === true) return true;
+  if (isSignalAborted(signal)) return true;
   return error instanceof Error && (error.name === "AbortError" || error.name === "TimeoutError");
 }
 
@@ -146,6 +161,15 @@ class ChapterTracker implements RunLogSink {
   setProgress(progress: ChapterProgress): void {
     this.current = progress;
     this.schedule();
+  }
+
+  /**
+   * Commit the terminal progress in `finish()` even when the run signal is already aborted, so
+   * the on-disk file reflects `aborted`/`blocked`/`done` instead of failing with AbortError.
+   */
+  setFinalProgress(progress: ChapterProgress): void {
+    this.current = progress;
+    this.schedule(true);
   }
 
   record(input: RunEventInput): void {
@@ -253,10 +277,17 @@ class ChapterTracker implements RunLogSink {
     this.schedule();
   }
 
-  private schedule(): void {
+  private schedule(ignoreSignal = false): void {
+    if (!ignoreSignal && this.signal?.aborted === true) return;
     this.queue = this.queue.then(async () => {
+      if (!ignoreSignal && this.signal?.aborted === true) return;
       try {
-        await saveChapterProgress(this.game, this.current, this.path, this.signal);
+        await saveChapterProgress(
+          this.game,
+          this.current,
+          this.path,
+          ignoreSignal ? undefined : this.signal,
+        );
       } catch (error) {
         this.warnings.push(`章进度没写成：${errorText(error)}`);
       }
@@ -405,12 +436,13 @@ export async function executeChapter(
       }
     }
     const result = tracker.progress;
-    if (status === "done") tracker.setProgress(finishChapter(result, stamp()));
-    else if (status === "aborted") tracker.setProgress(abortChapter(result, finalDetail, stamp()));
-    else {
+    if (status === "done") tracker.setFinalProgress(finishChapter(result, stamp()));
+    else if (status === "aborted") {
+      tracker.setFinalProgress(abortChapter(result, finalDetail, stamp()));
+    } else {
       const tried =
         result.fallbacks.length === 0 ? "" : `；已试兜底：${result.fallbacks.join("；")}`;
-      tracker.setProgress(blockChapter(result, `${finalDetail}${tried}`, stamp()));
+      tracker.setFinalProgress(blockChapter(result, `${finalDetail}${tried}`, stamp()));
     }
     if (status === "blocked" && finalBlocked !== null) {
       tracker.record({
@@ -435,7 +467,7 @@ export async function executeChapter(
       modelCalls: 0,
       note: finalDetail,
     });
-    await tracker.persist();
+    await tracker.flush();
     if (tracker.warnings.length > 0) {
       tracker.record({
         type: "warn",
@@ -474,6 +506,7 @@ export async function executeChapter(
     return await block(segment, null, `${prefix}：${goal.detail}`);
   };
 
+  let activeGateAt: StationGateAt | null = null;
   try {
     await tracker.persist();
     if (start.segment >= plan.segments.length) {
@@ -573,6 +606,20 @@ export async function executeChapter(
       }
       const segment = plan.segments[segmentIndex];
       if (segment === undefined) break;
+      const firstStation = segment.stations[stationCursor];
+      if (options.beforeStation !== undefined && firstStation !== undefined) {
+        activeGateAt = { segment: segmentIndex, station: firstStation.index };
+        await tracker.flush();
+        await options.beforeStation(activeGateAt, options.signal);
+        if (isSignalAborted(options.signal)) {
+          return await finish("aborted", "收到取消，停在最后完成的站", {
+            segment: activeGateAt.segment,
+            station: activeGateAt.station,
+            reason: "已取消",
+          });
+        }
+        activeGateAt = null;
+      }
       tracker.setProgress({ ...tracker.progress, segment: segmentIndex });
       await tryGrowthAt(segmentIndex);
       const ready = await checkpoint(chapterContext, plan, limits);
@@ -591,7 +638,28 @@ export async function executeChapter(
           note: ready.detail,
         });
       }
-      const outcome = await runSegment(chapterContext, tailSegment(segment, stationCursor));
+      const segmentGate =
+        options.beforeStation === undefined
+          ? undefined
+          : async (at: StationGateAt, signal?: AbortSignal): Promise<void> => {
+              activeGateAt = at;
+              await tracker.flush();
+              await options.beforeStation?.(at, signal);
+              if (signal?.aborted !== true) {
+                activeGateAt = null;
+              }
+            };
+      const outcome = await runSegment(
+        chapterContext,
+        tailSegment(segment, stationCursor),
+        segmentGate === undefined
+          ? undefined
+          : {
+              beforeStation: segmentGate,
+              ...(options.signal === undefined ? {} : { signal: options.signal }),
+              firstStationGated: firstStation !== undefined,
+            },
+      );
       if (outcome.kind === "done") {
         segmentIndex += 1;
         stationCursor = 0;
@@ -754,9 +822,10 @@ export async function executeChapter(
     return await finishWithGoal();
   } catch (error) {
     if (isAbort(error, options.signal)) {
+      const at = activeGateAt ?? { segment: start.segment, station: start.station };
       return await finish("aborted", `执行被打断：${errorText(error)}`, {
-        segment: start.segment,
-        station: start.station,
+        segment: at.segment,
+        station: at.station,
         reason: errorText(error),
       });
     }

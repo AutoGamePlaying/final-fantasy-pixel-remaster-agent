@@ -11,7 +11,7 @@ import {
   type GameCharacter,
 } from "../export/characters.ts";
 import type { MonsterReward } from "../export/types.ts";
-import type { FlagGraph } from "../script/index.ts";
+import type { FlagGraph, NpcDoorOpener } from "../script/index.ts";
 import { eventBattleGroups } from "./event-battles.ts";
 import { cellKey, entityKey, flagKey, pointKey } from "./indexes.ts";
 import type {
@@ -150,10 +150,36 @@ export function savePointAt(
   mapId: number,
   cell: CellTuple,
 ): QueryResult<LocatedPoint> {
-  return unique(
+  const found = unique(
     data.indexes.savePoints.get(cellKey(mapId, cell)) ?? [],
     `地图 ${mapId} 格子 (${cell[0]},${cell[1]}) 的存档点`,
   );
+  if (found.value !== undefined) return found;
+  const room = saveRoomPoint(data, mapId, cell);
+  return room === undefined ? found : { value: room, reason: null };
+}
+
+/**
+ * 12-14 live: the export no longer lists the type-0 `セーブポイント` decoys (the arrival cell next
+ * to the same-named GotoMap into a sanctuary, e.g. Wind Shrine 2F map 203 (16,10)). Plans written
+ * against the old knowledge still name that cell; it means the sanctuary's single real save point
+ * (map 204 (6,7)), so resolve to it only when the entrance link and the save point are unique.
+ */
+function saveRoomPoint(data: GameData, mapId: number, cell: CellTuple): LocatedPoint | undefined {
+  const map = mapById(data, mapId).value;
+  if (map === undefined) return undefined;
+  const doors = map.exits.filter(
+    (exit) =>
+      exit.kind === "goto" &&
+      /セーブポイント|SavePoint/u.test(exit.name) &&
+      Math.abs(exit.cell[0] - cell[0]) + Math.abs(exit.cell[1] - cell[1]) <= 1,
+  );
+  const door = doors[0];
+  if (doors.length !== 1 || door === undefined) return undefined;
+  const room = mapById(data, door.toMap).value;
+  const only = room?.savePoints.length === 1 ? room.savePoints[0] : undefined;
+  if (room === undefined || only === undefined) return undefined;
+  return unique(data.indexes.savePoints.get(cellKey(room.id, only.cell)) ?? [], "").value;
 }
 
 /** RestorePointReference: (mapId, cell), independently of any save point on that cell. */
@@ -530,4 +556,9 @@ export function objectsAt(
     value === undefined ? [] : [value],
     `地图 ${mapId} 格子 (${cell[0]},${cell[1]}) 的对象`,
   );
+}
+
+/** Doors on `mapId` opened by a unique same-map NPC script (empty when none are known). */
+export function npcDoorOpenersForMap(data: GameData, mapId: number): readonly NpcDoorOpener[] {
+  return (data.npcDoorOpeners ?? []).filter((opener) => opener.mapId === mapId);
 }

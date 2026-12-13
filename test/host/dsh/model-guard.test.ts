@@ -28,5 +28,5 @@ void test("模型守卫在允许时放行，换模型后立刻拒绝", () => {
 
   Object.assign(fake.agent.options, { model: "deepseek-chat" });
   const denied = guard({ name: "read_chapter_facts" } as never);
-  assert.ok(denied?.includes("deepseek-flash"));
+  assert.ok(typeof denied === "string" && denied.includes("deepseek-flash"));
 });

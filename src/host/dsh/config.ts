@@ -7,6 +7,9 @@
 import Schema from "@deepseek-ai/schemastery";
 import { byKey } from "../../shared/index.ts";
 import { CHAPTER_FACTS_TEXT_LIMIT, DEFAULT_PREFLIGHT_TIMEOUT_MS } from "../../planner/index.ts";
+import { EXECUTE_MODES, type ExecuteMode } from "../chapter-exec.ts";
+
+export { EXECUTE_MODES, type ExecuteMode };
 
 /** Cap for one guide section; the cached sections are far shorter than this in practice. */
 const DEFAULT_GUIDE_TEXT_LIMIT = 20_000;
@@ -14,15 +17,6 @@ const DEFAULT_GUIDE_TEXT_LIMIT = 20_000;
 const DEFAULT_TOOL_TIMEOUT_MS = 120_000;
 /** A submission loads game data, the flag graph and runs the whole gate, so it gets more room. */
 const DEFAULT_SUBMIT_TIMEOUT_MS = 300_000;
-
-/**
- * How an accepted chapter plan is executed. `none` keeps an offline planning session offline:
- * the plan is saved and the next chapter can be planned, but no executor starts. `sim` runs the
- * chapter on the fake game in the background and refreshes its end snapshot; `live` is the only
- * mode that connects to the game host.
- */
-export const EXECUTE_MODES = ["none", "sim", "live"] as const;
-export type ExecuteMode = (typeof EXECUTE_MODES)[number];
 
 const RawConfig = Schema.object({
   /**

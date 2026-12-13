@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { buildChapterRunReport } from "../../../src/runner/report.ts";
+import { resumeChapter } from "../../../src/runner/resume.ts";
 import { CHEST, ROAD, chapter, chapterOne, fallback, segment, station } from "./plan.ts";
 import { createChapterGame } from "./fake-game.ts";
 import { harness, readProgress, stationStatus } from "./helpers.ts";
@@ -269,4 +270,159 @@ void test("续跑后的汇总不重复算站、宝箱和战斗", async () => {
   assert.equal(report.metrics.chestsOpened, 1);
   assert.equal(report.battles.total, 1);
   assert.equal(report.modelCalls, 0);
+});
+
+void test("有 beforeStation 闸门时每站开始前（含首站和跨段首站）都调用一次", async () => {
+  const game = await createChapterGame({ encounterEverySteps: 0 });
+  const h = await harness(game.io, game.data, game.graph);
+  const plan = chapterOne();
+  const controller = new AbortController();
+  const seen: { segment: number; station: number }[] = [];
+  const signals: (AbortSignal | undefined)[] = [];
+
+  const result = await h.run(plan, null, {
+    signal: controller.signal,
+    beforeStation: (at, signal) => {
+      seen.push({ segment: at.segment, station: at.station });
+      signals.push(signal);
+      return Promise.resolve();
+    },
+  });
+
+  assert.equal(result.status, "done");
+  assert.deepEqual(seen, [
+    { segment: 0, station: 0 },
+    { segment: 0, station: 1 },
+    { segment: 0, station: 2 },
+    { segment: 1, station: 0 },
+    { segment: 1, station: 1 },
+  ]);
+  assert.ok(signals.every((signal) => signal === controller.signal));
+});
+
+void test("beforeStation 等待期间 signal 中止后停在未开始站，不算失败，续跑从同一站开始", async () => {
+  const game = await createChapterGame({ encounterEverySteps: 0 });
+  const h = await harness(game.io, game.data, game.graph);
+  const plan = chapterOne();
+  const controller = new AbortController();
+  const firstRunSeen: { segment: number; station: number }[] = [];
+
+  const aborted = await h.run(plan, null, {
+    signal: controller.signal,
+    beforeStation: async (at, signal) => {
+      firstRunSeen.push({ segment: at.segment, station: at.station });
+      if (at.segment === 0 && at.station === 2) {
+        await new Promise<void>((_resolve, reject) => {
+          signal?.addEventListener(
+            "abort",
+            () => {
+              const error = new Error("闸门收到取消");
+              error.name = "AbortError";
+              reject(error);
+            },
+            { once: true },
+          );
+          controller.abort(new Error("测试中止闸门"));
+        });
+      }
+    },
+  });
+
+  assert.equal(aborted.status, "aborted");
+  assert.deepEqual(firstRunSeen, [
+    { segment: 0, station: 0 },
+    { segment: 0, station: 1 },
+    { segment: 0, station: 2 },
+  ]);
+  const savedAfterAbort = await readProgress("ff1", h.progressPath);
+  assert.ok(savedAfterAbort);
+  assert.equal(savedAfterAbort.status, "aborted");
+  assert.equal(stationStatus(savedAfterAbort, 0, 0), "done");
+  assert.equal(stationStatus(savedAfterAbort, 0, 1), "done");
+  assert.equal(stationStatus(savedAfterAbort, 0, 2), "pending");
+  assert.equal(h.log.byType("warn").length, 0);
+
+  const resumePos = resumeChapter(plan, savedAfterAbort);
+  assert.equal(resumePos.segment, 0);
+  assert.equal(resumePos.station, 2);
+  assert.equal(resumePos.resumed, true);
+
+  // Resume with a new gate: must also call beforeStation before the resumed first station (0:2).
+  const resumedSeen: { segment: number; station: number }[] = [];
+  const beforeResumeEvents = h.log.events.length;
+  const resumed = await h.run(plan, savedAfterAbort, {
+    beforeStation: (at) => {
+      resumedSeen.push({ segment: at.segment, station: at.station });
+      return Promise.resolve();
+    },
+  });
+
+  assert.equal(resumed.status, "done");
+  assert.deepEqual(resumedSeen, [
+    { segment: 0, station: 2 },
+    { segment: 1, station: 0 },
+    { segment: 1, station: 1 },
+  ]);
+  const starts = h.log.events
+    .slice(beforeResumeEvents)
+    .filter((event) => event.type === "station.start");
+  assert.deepEqual(
+    starts.map((event) => ({ segment: event.segment, station: event.station })),
+    [
+      { segment: 0, station: 2 },
+      { segment: 1, station: 0 },
+      { segment: 1, station: 1 },
+    ],
+  );
+  const finalProgress = await readProgress("ff1", h.progressPath);
+  assert.equal(finalProgress?.status, "done");
+});
+
+void test("跨段首站前闸门等待中止时新段未开始，续跑从新段第 0 站开始", async () => {
+  const game = await createChapterGame({ encounterEverySteps: 0 });
+  const h = await harness(game.io, game.data, game.graph);
+  const plan = chapterOne();
+  const controller = new AbortController();
+
+  const aborted = await h.run(plan, null, {
+    signal: controller.signal,
+    beforeStation: async (at, signal) => {
+      if (at.segment === 1 && at.station === 0) {
+        await new Promise<void>((resolve) => {
+          signal?.addEventListener(
+            "abort",
+            () => {
+              resolve();
+            },
+            { once: true },
+          );
+          controller.abort();
+        });
+      }
+    },
+  });
+
+  assert.equal(aborted.status, "aborted");
+  const saved = await readProgress("ff1", h.progressPath);
+  assert.ok(saved);
+  assert.equal(saved.status, "aborted");
+  assert.equal(stationStatus(saved, 0, 2), "done");
+  assert.equal(stationStatus(saved, 1, 0), "pending");
+
+  const next = resumeChapter(plan, saved);
+  assert.equal(next.segment, 1);
+  assert.equal(next.station, 0);
+
+  const resumedSeen: { segment: number; station: number }[] = [];
+  const resumed = await h.run(plan, saved, {
+    beforeStation: (at) => {
+      resumedSeen.push({ segment: at.segment, station: at.station });
+      return Promise.resolve();
+    },
+  });
+  assert.equal(resumed.status, "done");
+  assert.deepEqual(resumedSeen, [
+    { segment: 1, station: 0 },
+    { segment: 1, station: 1 },
+  ]);
 });

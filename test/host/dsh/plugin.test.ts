@@ -75,7 +75,9 @@ void test("不允许的模型会被记警告，工具守卫给出中文拒绝", 
 
   assert.ok(root.logs.some((line) => line.includes("deepseek-chat")));
   const reasons = fake.guards.map((guard) => guard({ name: "read_chapter_facts" } as never));
-  assert.ok(reasons.some((reason) => reason?.includes("deepseek-flash")));
+  assert.ok(
+    reasons.some((reason) => typeof reason === "string" && reason.includes("deepseek-flash")),
+  );
 });
 
 void test("apply 走 dsh 的 ctx.logger，并且默认 FF5 能挂上工具", async () => {
