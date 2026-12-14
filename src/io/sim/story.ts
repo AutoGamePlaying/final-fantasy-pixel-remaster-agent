@@ -474,6 +474,7 @@ export class SimStory {
     const candidate = preferred ?? choice.defaultChoice;
     const selection = candidate >= 0 && candidate < choice.mode ? candidate : 0;
     this.choiceCursor = null;
+    this.lastMessageKey = null;
     this.resumePaused(selection);
   }
 

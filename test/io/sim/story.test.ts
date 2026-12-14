@@ -582,3 +582,116 @@ void test("a solid event stops blocking once its condition is false", async () =
   });
   assert.equal(repository.canWalk(10, [5, 4], 1, blocked).walkable, false);
 });
+
+void test("同一脚本连续两个 Select 每次都停下，两次答案分别决定各自与汇合分支", async () => {
+  const { repository, graph } = await fixture();
+  const makeState = (flags: readonly FlagEntry[] = []) =>
+    new GameState({
+      position: { mapId: 20, cell: [4, 0], layer: 1, facing: "Down" },
+      party: [
+        {
+          characterId: 1,
+          name: "测试勇者",
+          jobId: 1,
+          job: "自由人",
+          level: 1,
+          hp: 30,
+          maxHp: 30,
+          mp: 5,
+          maxMp: 5,
+          statuses: [],
+          skills: [],
+        },
+      ],
+      flags,
+    });
+
+  // 1) (是=0, 否=1): 第一题答是后停在第二题，汇合旗标 93 尚未置位；第二题答否走 92 再汇合 93
+  const yesNoState = makeState();
+  const yesNo = createGameClient(
+    createSimGameIO(yesNoState, repository, { graph, encounterEverySteps: 0 }),
+  );
+  await yesNo.walkpath([
+    [4, 0],
+    [4, 1],
+  ]);
+  assert.equal(yesNoState.snapshot().scene, "dialog");
+  await yesNo.story();
+  const firstPrompt = await yesNo.sample();
+  assert.equal(yesNoState.snapshot().scene, "choice");
+  assert.deepEqual(firstPrompt.dialog?.lines, ["第一问：要继续吗？"]);
+  assert.deepEqual(firstPrompt.choice?.select?.options, ["是", "否"]);
+
+  await yesNo.keys(["Enter"]);
+  assert.equal(yesNoState.snapshot().scene, "dialog");
+  assert.equal(
+    yesNoState.flagValue("ScenarioFlag1", 93),
+    undefined,
+    "汇合点不能抢在第二问之前执行",
+  );
+  await yesNo.story();
+  const secondPrompt = await yesNo.sample();
+  assert.equal(yesNoState.snapshot().scene, "choice");
+  assert.deepEqual(secondPrompt.dialog?.lines, ["第二问：要看说明吗？"]);
+  assert.deepEqual(secondPrompt.choice?.select?.options, ["是", "否"]);
+  assert.equal(yesNoState.flagValue("ScenarioFlag1", 93), undefined);
+
+  await yesNo.keys(["Down", "Enter"]);
+  assert.equal(yesNoState.snapshot().scene, "free");
+  assert.equal(yesNoState.flagValue("ScenarioFlag1", 90), undefined);
+  assert.equal(yesNoState.flagValue("ScenarioFlag1", 91), undefined);
+  assert.equal(yesNoState.flagValue("ScenarioFlag1", 92), 1);
+  assert.equal(yesNoState.flagValue("ScenarioFlag1", 93), 1);
+
+  // 2) (是=0, 是=0): 第二题答是走 91 再汇合 93
+  const yesYesState = makeState();
+  const yesYes = createGameClient(
+    createSimGameIO(yesYesState, repository, { graph, encounterEverySteps: 0 }),
+  );
+  await yesYes.walkpath([
+    [4, 0],
+    [4, 1],
+  ]);
+  await yesYes.story();
+  await yesYes.keys(["Enter"]);
+  await yesYes.story();
+  assert.equal(yesYesState.snapshot().scene, "choice");
+  await yesYes.keys(["Enter"]);
+  assert.equal(yesYesState.snapshot().scene, "free");
+  assert.equal(yesYesState.flagValue("ScenarioFlag1", 91), 1);
+  assert.equal(yesYesState.flagValue("ScenarioFlag1", 92), undefined);
+  assert.equal(yesYesState.flagValue("ScenarioFlag1", 93), 1);
+
+  // 3) (否=1): 第一题答否直接走 90 结束，不出现第二题
+  const noState = makeState();
+  const no = createGameClient(
+    createSimGameIO(noState, repository, { graph, encounterEverySteps: 0 }),
+  );
+  await no.walkpath([
+    [4, 0],
+    [4, 1],
+  ]);
+  await no.story();
+  await no.keys(["Down", "Enter"]);
+  assert.equal(noState.snapshot().scene, "free");
+  assert.equal(noState.flagValue("ScenarioFlag1", 90), 1);
+  assert.equal(noState.flagValue("ScenarioFlag1", 91), undefined);
+  assert.equal(noState.flagValue("ScenarioFlag1", 92), undefined);
+  assert.equal(noState.flagValue("ScenarioFlag1", 93), undefined);
+
+  // 4) 旗标 94=1 且第一题答是: 跳过第二题直接汇合 93
+  const fastState = makeState([{ kind: "ScenarioFlag1", index: 94, value: 1 }]);
+  const fast = createGameClient(
+    createSimGameIO(fastState, repository, { graph, encounterEverySteps: 0 }),
+  );
+  await fast.walkpath([
+    [4, 0],
+    [4, 1],
+  ]);
+  await fast.story();
+  await fast.keys(["Enter"]);
+  assert.equal(fastState.snapshot().scene, "free");
+  assert.equal(fastState.flagValue("ScenarioFlag1", 91), undefined);
+  assert.equal(fastState.flagValue("ScenarioFlag1", 92), undefined);
+  assert.equal(fastState.flagValue("ScenarioFlag1", 93), 1);
+});

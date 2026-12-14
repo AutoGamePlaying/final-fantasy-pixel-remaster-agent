@@ -58,8 +58,8 @@ export class EventLayers {
 
 export interface ApplyEventEffectsOptions {
   readonly repository: GameRepository;
-  /** The selected MessageSelection number; 0-based, as the scripts compare it. */
-  readonly selection?: number;
+  /** The selected MessageSelection number (or ordered answers for multiple Selects); 0-based. */
+  readonly selection?: number | readonly number[];
   /** Effect list index to start from; pass the previous result's `nextIndex` after a choice. */
   readonly startIndex?: number;
   /** Shared recorder so layer changes survive between events; a fresh one is used if omitted. */
@@ -133,7 +133,7 @@ const DIRECTION_SLOT: Readonly<Record<Facing, number>> = {
 export function evaluateEventPath(
   path: PathCondition,
   flags: FlagState,
-  selection?: number,
+  selection?: number | readonly number[],
   variables: VariableState = {},
   facing?: Facing | null,
   leader?: number | null,
@@ -172,7 +172,8 @@ export class EventScriptExecution {
   private readonly facing: Facing | undefined;
   private readonly leader: number | null;
   private index: number;
-  private selection: number | undefined;
+  /** Answers recorded in Select order; slot 0 is the first Select, slot 1 the second, etc. */
+  private readonly selections: number[];
   private mapChanged = false;
   private pause: ApplyEventEffectsResult | null = null;
   private finished = false;
@@ -196,7 +197,12 @@ export class EventScriptExecution {
     // Entity -1001 is the leader; the party table is already in slot order, so slot 0 is the
     // character the script's BranchByLeader compares (FF5 uses character ids, not party names).
     this.leader = state.snapshot().party[0]?.characterId ?? null;
-    this.selection = options.selection;
+    this.selections =
+      options.selection === undefined
+        ? []
+        : typeof options.selection === "number"
+          ? [options.selection]
+          : [...options.selection];
     const start = options.startIndex ?? 0;
     if (!Number.isInteger(start) || start < 0 || start > effects.length) {
       throw new Error(`假游戏的效果起始下标不对：${String(start)}`);
@@ -225,7 +231,11 @@ export class EventScriptExecution {
       if (this.pause?.status !== "choice") {
         throw new Error(`假游戏只在选项处接受选择，当前停在 ${this.pause?.status ?? "done"}`);
       }
-      this.selection = selection;
+      const mode = this.pause.choice?.mode ?? 0;
+      if (!Number.isInteger(selection) || selection < 0 || selection >= mode) {
+        throw new Error(`假游戏的选项 ${String(selection)} 不在 0..${mode - 1} 内`);
+      }
+      this.selections.push(selection);
     }
     return this.advance();
   }
@@ -243,7 +253,7 @@ export class EventScriptExecution {
       const reachable = evaluateEventPath(
         entry.path,
         this.flags,
-        this.selection,
+        this.selections,
         this.variables,
         this.facing,
         this.leader,
@@ -261,7 +271,7 @@ export class EventScriptExecution {
         outcome = applyEffect(
           this.state,
           entry.effect,
-          { ...this.options, selection: this.selection },
+          { ...this.options, selection: this.selections },
           this.layers,
         );
       } catch (error) {
@@ -363,7 +373,7 @@ function applyEffect(
       changeEntity(effect, layers, options.puppets);
       return { kind: "done" };
     case "choice":
-      return choose(effect, options);
+      return choose(effect);
     case "battle":
       if (effect.group === undefined) {
         return unsupportedEffect("战斗缺少怪物组号");
@@ -514,22 +524,16 @@ function changeEntity(
   unsupportedEffect(`实体操作 ${effect.operation}`);
 }
 
-function choose(
-  effect: Extract<ScriptEffect, { kind: "choice" }>,
-  options: ApplyEventEffectsOptions,
-): EffectOutcome {
+function choose(effect: Extract<ScriptEffect, { kind: "choice" }>): EffectOutcome {
   // Select(0) is the engine's ordinary yes/no prompt, using MSG_SYSTEM_099/100. Other positive
   // modes set the number of choices; the following Branch reads MessageSelection as usual.
+  // 12-15 (task 110): every Select pauses for its own answer rather than reusing an earlier
+  // selection from this execution, so multi-question scripts (sc_e_0210 etc.) stop at each one.
   const mode = effect.mode === undefined || effect.mode === 0 ? 2 : effect.mode;
   if (!Number.isInteger(mode) || mode <= 0) {
     unsupportedEffect(`选项数量不对（${String(mode)}）`);
   }
-  const choice = { mode, defaultChoice: effect.defaultChoice ?? 0 };
-  if (options.selection === undefined) return { kind: "choice", choice };
-  if (!Number.isInteger(options.selection) || options.selection < 0 || options.selection >= mode) {
-    throw new Error(`假游戏的选项 ${String(options.selection)} 不在 0..${mode - 1} 内`);
-  }
-  return { kind: "done" };
+  return { kind: "choice", choice: { mode, defaultChoice: effect.defaultChoice ?? 0 } };
 }
 
 function applyStateChange(
@@ -895,7 +899,7 @@ function writeVariable(
 function variableOperandValue(
   operand: ValueOperand,
   state: GameState,
-  selection: number | undefined,
+  selection: number | readonly number[] | undefined,
 ): number | null {
   if (operand.kind === "immediate") return operand.value;
   if (operand.kind !== "state") return null;
@@ -903,7 +907,7 @@ function variableOperandValue(
     return state.variableValue(operand.name, operand.index) ?? 0;
   }
   if (operand.stateKind === "flag") return state.flagValue(operand.name, operand.index) ?? 0;
-  if (operand.stateKind === "selection") return selection ?? null;
+  if (operand.stateKind === "selection") return selectionAt(selection, operand.index);
   return null;
 }
 
@@ -995,7 +999,7 @@ function result(
 function evaluateCondition(
   condition: Extract<PathCondition, { kind: "atom" }>["condition"],
   flags: FlagState,
-  selection: number | undefined,
+  selection: number | readonly number[] | undefined,
   variables: VariableState,
   facing?: Facing | null,
   leader?: number | null,
@@ -1039,7 +1043,7 @@ function evaluateCondition(
 function operandValue(
   operand: ValueOperand,
   flags: FlagState,
-  selection: number | undefined,
+  selection: number | readonly number[] | undefined,
   variables: VariableState,
 ): number | null {
   if (operand.kind === "immediate") return operand.value;
@@ -1048,14 +1052,23 @@ function operandValue(
   if (operand.stateKind === "variable") {
     return variables[flagKey(operand.name, operand.index)] ?? 0;
   }
-  if (operand.stateKind === "selection" && selection !== undefined) return selection;
+  if (operand.stateKind === "selection") return selectionAt(selection, operand.index);
   return null;
+}
+
+function selectionAt(
+  selection: number | readonly number[] | undefined,
+  index: number,
+): number | null {
+  if (selection === undefined) return null;
+  if (typeof selection === "number") return index === 0 ? selection : null;
+  return selection[index] ?? null;
 }
 
 function evaluateAll(
   values: readonly PathCondition[],
   flags: FlagState,
-  selection: number | undefined,
+  selection: number | readonly number[] | undefined,
   variables: VariableState,
   facing?: Facing | null,
   leader?: number | null,
@@ -1072,7 +1085,7 @@ function evaluateAll(
 function evaluateAny(
   values: readonly PathCondition[],
   flags: FlagState,
-  selection: number | undefined,
+  selection: number | readonly number[] | undefined,
   variables: VariableState,
   facing?: Facing | null,
   leader?: number | null,
