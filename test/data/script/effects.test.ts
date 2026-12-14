@@ -179,3 +179,51 @@ void test("未知 SysCall 保留名字并显式记为未知", async () => {
     ),
   );
 });
+
+void test("连续两次 Select 各自区分 MessageSelection 序号，且汇合点排在第二次 Select 之后", async () => {
+  const fixture = await fixtureScript("linear");
+  const makeInst = (
+    index: number,
+    mnemonic: string,
+    iValues: readonly number[] = [],
+    sValues: readonly string[] = [],
+  ) => ({
+    index,
+    label: "",
+    mnemonic,
+    type: 1 as const,
+    comment: "",
+    operands: { iValues, rValues: [], sValues },
+  });
+  const summary = summarizeScript({
+    ...fixture,
+    name: "sc_two_selects",
+    segments: [{ label: "Main", entryPoint: 0, count: 10 }],
+    instructions: [
+      makeInst(0, "Msg", [0], ["Q1"]),
+      makeInst(1, "Select", [0, 0]),
+      makeInst(2, "Branch", [0, 1, 9], ["MessageSelection", "＝", "imm"]),
+      makeInst(3, "Branch", [197, 1, 8], ["ScenarioFlag1", "＝", "imm"]),
+      makeInst(4, "Msg", [0], ["Q2"]),
+      makeInst(5, "Select", [0, 0]),
+      makeInst(6, "Branch", [0, 1, 8], ["MessageSelection", "＝", "imm"]),
+      makeInst(7, "SetFlag", [10], ["ScenarioFlag1"]),
+      makeInst(8, "SetFlag", [20], ["ScenarioFlag1"]),
+      makeInst(9, "Exit"),
+    ],
+  });
+  const secondChoiceIndex = summary.effects.findIndex(
+    (effect) => effect.kind === "choice" && effect.instructionIndex === 5,
+  );
+  const joinFlagIndex = summary.effects.findIndex(
+    (effect) => effect.kind === "flag-write" && effect.instructionIndex === 8,
+  );
+  assert.ok(secondChoiceIndex >= 0);
+  assert.ok(joinFlagIndex > secondChoiceIndex, "汇合点效果必须排在第二次 Select 之后");
+  const innerWrite = summary.effects.find(
+    (effect) => effect.kind === "flag-write" && effect.instructionIndex === 7,
+  );
+  assert.ok(innerWrite);
+  assert.match(JSON.stringify(innerWrite.path), /"name":"MessageSelection","index":0/u);
+  assert.match(JSON.stringify(innerWrite.path), /"name":"MessageSelection","index":1/u);
+});

@@ -191,6 +191,10 @@ interface TraversalState {
   readonly condition: PathCondition;
   readonly returns: readonly number[];
   readonly active: ReadonlySet<string>;
+  /** Zero-based index of the most recent Select on this path, or -1 before any Select. */
+  readonly selectDepth: number;
+  /** Most recently recorded effect key on this path, used to order reconverging branches. */
+  readonly lastEffectKey: string | undefined;
 }
 
 interface TraversalBudget {
@@ -229,6 +233,7 @@ export function summarizeScript(script: Script): ScriptSummary {
   const flow = buildControlFlow(script);
   const edges = groupEdges(flow.edges);
   const effects = new Map<string, ScriptEffect>();
+  const precedence = new Map<string, Set<string>>();
   const conditions = new Map<string, ConditionSite>();
   const issues: AnalysisIssue[] = flow.issues.map((issue) => ({
     instructionIndex: issue.instructionIndex,
@@ -263,16 +268,24 @@ export function summarizeScript(script: Script): ScriptSummary {
       script,
       edges,
       context,
-      { index: segment.entryPoint, condition: ALWAYS, returns: [], active: new Set() },
+      {
+        index: segment.entryPoint,
+        condition: ALWAYS,
+        returns: [],
+        active: new Set(),
+        selectDepth: -1,
+        lastEffectKey: undefined,
+      },
       { states: 0 },
       effects,
+      precedence,
       conditions,
       issues,
     );
   }
   return {
     script: script.name,
-    effects: [...effects.values()],
+    effects: orderEffects(effects, precedence),
     conditions: [...conditions.values()],
     continuations: flow.edges.flatMap(continuationOf),
     issues: uniqueIssues(issues),
@@ -313,6 +326,7 @@ function traverse(
   state: TraversalState,
   budget: TraversalBudget,
   effects: Map<string, ScriptEffect>,
+  precedence: Map<string, Set<string>>,
   conditions: Map<string, ConditionSite>,
   issues: AnalysisIssue[],
 ): void {
@@ -348,8 +362,32 @@ function traverse(
   }
   const active = new Set(state.active);
   active.add(activeKey);
-  const nextState = { ...state, active };
-  recordEffect(script, instruction, context, state.condition, effects);
+  const effectKey = recordEffect(
+    script,
+    instruction,
+    context,
+    state.condition,
+    state.selectDepth,
+    effects,
+  );
+  if (
+    effectKey !== undefined &&
+    state.lastEffectKey !== undefined &&
+    state.lastEffectKey !== effectKey
+  ) {
+    let nextKeys = precedence.get(state.lastEffectKey);
+    if (nextKeys === undefined) {
+      nextKeys = new Set<string>();
+      precedence.set(state.lastEffectKey, nextKeys);
+    }
+    nextKeys.add(effectKey);
+  }
+  const nextState: TraversalState = {
+    ...state,
+    active,
+    selectDepth: instruction.mnemonic === "Select" ? state.selectDepth + 1 : state.selectDepth,
+    lastEffectKey: effectKey ?? state.lastEffectKey,
+  };
   if (isCondition(instruction)) {
     recordCondition(
       instruction,
@@ -361,7 +399,18 @@ function traverse(
     );
   }
   for (const edge of edges.get(state.index) ?? []) {
-    followEdge(script, edges, context, nextState, edge, budget, effects, conditions, issues);
+    followEdge(
+      script,
+      edges,
+      context,
+      nextState,
+      edge,
+      budget,
+      effects,
+      precedence,
+      conditions,
+      issues,
+    );
   }
 }
 
@@ -373,6 +422,7 @@ function followEdge(
   edge: ControlFlowEdge,
   budget: TraversalBudget,
   effects: Map<string, ScriptEffect>,
+  precedence: Map<string, Set<string>>,
   conditions: Map<string, ConditionSite>,
   issues: AnalysisIssue[],
 ): void {
@@ -384,7 +434,15 @@ function followEdge(
     returns = state.returns.slice(0, -1);
   } else if (edge.to !== undefined && ["next", "jump", "branch", "call"].includes(edge.kind)) {
     index = edge.to;
-    condition = edge.condition ? allConditions([condition, edge.condition]) : condition;
+    if (edge.condition) {
+      // 12-15 (task 110): tag each Branch MessageSelection with the Select ordinal on this path
+      // so consecutive Selects in one script (e.g. sc_e_0210) do not contradict each other.
+      const edgeCondition =
+        state.selectDepth > 0
+          ? rewriteSelectionPath(edge.condition, state.selectDepth)
+          : edge.condition;
+      condition = allConditions([condition, edgeCondition]);
+    }
     if (edge.kind === "call") {
       returns = edge.returnTo === undefined ? returns : [...returns, edge.returnTo];
     }
@@ -394,9 +452,17 @@ function followEdge(
       script,
       edges,
       context,
-      { index, condition, returns, active: state.active },
+      {
+        index,
+        condition,
+        returns,
+        active: state.active,
+        selectDepth: state.selectDepth,
+        lastEffectKey: state.lastEffectKey,
+      },
       budget,
       effects,
+      precedence,
       conditions,
       issues,
     );
@@ -408,8 +474,9 @@ function recordEffect(
   instruction: ScriptInstruction,
   context: SegmentContext,
   path: PathCondition,
+  selectDepth: number,
   effects: Map<string, ScriptEffect>,
-): void {
+): string | undefined {
   const base = {
     instructionIndex: instruction.index,
     entryPoint: context.entryPoint,
@@ -417,8 +484,8 @@ function recordEffect(
     path,
     occurrence: occurrenceOf(path),
   } as const;
-  const effect = makeEffect(script, instruction, base);
-  if (!effect) return;
+  const effect = makeEffect(script, instruction, base, selectDepth);
+  if (!effect) return undefined;
   const payload = Object.fromEntries(Object.entries(effect).filter(([key]) => !(key in base)));
   const key = `${context.entryPoint}:${instruction.index}:${JSON.stringify(payload)}`;
   const previous = effects.get(key);
@@ -428,12 +495,14 @@ function recordEffect(
   } else {
     effects.set(key, effect);
   }
+  return key;
 }
 
 function makeEffect(
   script: Script,
   instruction: ScriptInstruction,
   base: EffectBase,
+  selectDepth: number,
 ): ScriptEffect | undefined {
   const name = instruction.mnemonic;
   const firstInteger = integerOperand(instruction, 0);
@@ -466,7 +535,10 @@ function makeEffect(
       value:
         rightName === "imm"
           ? { kind: "immediate", value: rightValue }
-          : reference(rightName, rightValue),
+          : reference(
+              rightName,
+              rightName === "MessageSelection" && selectDepth > 0 ? selectDepth : rightValue,
+            ),
     };
   }
   if (name === "SetRandomValue") {
@@ -765,4 +837,95 @@ function uniqueIssues(issues: readonly AnalysisIssue[]): AnalysisIssue[] {
 
 function uniqueNumbers(values: readonly number[]): number[] {
   return [...new Set(values)].sort((left, right) => left - right);
+}
+
+function rewriteSelectionOperand(operand: ValueOperand, selectIndex: number): ValueOperand {
+  if (operand.kind === "state" && operand.stateKind === "selection") {
+    return { ...operand, index: selectIndex };
+  }
+  return operand;
+}
+
+function rewriteSelectionPath(path: PathCondition, selectIndex: number): PathCondition {
+  switch (path.kind) {
+    case "always":
+    case "unknown":
+      return path;
+    case "not":
+      return { kind: "not", value: rewriteSelectionPath(path.value, selectIndex) };
+    case "all":
+    case "any":
+      return {
+        kind: path.kind,
+        values: path.values.map((value) => rewriteSelectionPath(value, selectIndex)),
+      };
+    case "atom": {
+      if (path.condition.kind !== "comparison") return path;
+      return {
+        kind: "atom",
+        condition: {
+          ...path.condition,
+          left: rewriteSelectionOperand(path.condition.left, selectIndex),
+          right: rewriteSelectionOperand(path.condition.right, selectIndex),
+        },
+      };
+    }
+  }
+}
+
+/**
+ * 12-15 (task 110): keep reconverging join points after every branch that leads into them.
+ * DFS insertion order placed sc_e_0210's End (SetFlag 197, ChangeMap 1) before the second
+ * Select because the flag-197 fast path visited End first. Kahn's topological sort with
+ * discovery-rank tie-breaking preserves existing order on non-reconverging branches while
+ * guaranteeing every causal edge runs in script order.
+ */
+function orderEffects(
+  effects: ReadonlyMap<string, ScriptEffect>,
+  precedence: ReadonlyMap<string, ReadonlySet<string>>,
+): ScriptEffect[] {
+  const keys = [...effects.keys()];
+  const rank = new Map<string, number>();
+  const inDegree = new Map<string, number>();
+  for (const [index, key] of keys.entries()) {
+    rank.set(key, index);
+    inDegree.set(key, 0);
+  }
+  for (const [from, targets] of precedence) {
+    if (!inDegree.has(from)) continue;
+    for (const to of targets) {
+      if (!inDegree.has(to)) continue;
+      inDegree.set(to, (inDegree.get(to) ?? 0) + 1);
+    }
+  }
+  const remaining = new Set(keys);
+  const ready = new Set<string>();
+  for (const key of keys) {
+    if ((inDegree.get(key) ?? 0) === 0) ready.add(key);
+  }
+  const ordered: ScriptEffect[] = [];
+  while (remaining.size > 0) {
+    const pool = ready.size > 0 ? ready : remaining;
+    let chosen: string | undefined;
+    let chosenRank = Number.POSITIVE_INFINITY;
+    for (const candidate of pool) {
+      const candidateRank = rank.get(candidate) ?? Number.POSITIVE_INFINITY;
+      if (candidateRank < chosenRank) {
+        chosen = candidate;
+        chosenRank = candidateRank;
+      }
+    }
+    if (chosen === undefined) break;
+    ready.delete(chosen);
+    remaining.delete(chosen);
+    const effect = effects.get(chosen);
+    if (effect !== undefined) ordered.push(effect);
+    for (const next of precedence.get(chosen) ?? []) {
+      if (!remaining.has(next)) continue;
+      const degree = (inDegree.get(next) ?? 0) - 1;
+      inDegree.set(next, degree);
+      if (degree <= 0) ready.add(next);
+    }
+  }
+  return ordered;
 }

@@ -13,7 +13,7 @@ import {
   type MapBinding,
   type ResolvedScript,
 } from "./bindings.ts";
-import { allConditions, type PathCondition } from "./cfg.ts";
+import { allConditions, type PathCondition, type ValueOperand } from "./cfg.ts";
 import { flagKey, flagReads } from "./conditions.ts";
 import type { ScriptEffect, ScriptSummary } from "./effects.ts";
 import { summarizeScript } from "./effects.ts";
@@ -98,6 +98,7 @@ export interface FlagGraph {
 interface ChainContext {
   readonly path: PathCondition;
   readonly afterBattle: boolean;
+  readonly selectionOffset: number;
 }
 
 interface CollectOutput {
@@ -161,7 +162,7 @@ function buildNode(
   collectEffects(
     object.resolved,
     object.mapId,
-    { path: object.availability, afterBattle: false },
+    { path: object.availability, afterBattle: false, selectionOffset: 0 },
     mapsById,
     scripts,
     summaryOf,
@@ -226,7 +227,11 @@ function collectEffects(
   const effects = summary.effects.filter((effect) => effect.entryPoint === mainEntry);
   for (const condition of summary.conditions) {
     if (condition.entryPoint !== mainEntry) continue;
-    const path = allConditions([context.path, condition.path]);
+    const shifted =
+      context.selectionOffset > 0
+        ? shiftSelectionPath(condition.path, context.selectionOffset)
+        : condition.path;
+    const path = allConditions([context.path, shifted]);
     for (const read of flagReads(condition.condition)) {
       state.reads.push({
         ...read,
@@ -237,7 +242,11 @@ function collectEffects(
     }
   }
   for (const effect of effects) {
-    const path = allConditions([context.path, effect.path]);
+    const shifted =
+      context.selectionOffset > 0
+        ? shiftSelectionPath(effect.path, context.selectionOffset)
+        : effect.path;
+    const path = allConditions([context.path, shifted]);
     state.effects.push({
       scriptName: resolved.name,
       scriptLocation: resolved.file.location,
@@ -268,10 +277,15 @@ function collectEffects(
       state.issues.push({ ...target, eventId: state.eventId });
       continue;
     }
+    const nextOffset = Math.max(context.selectionOffset, maxSelectionIndex(path) + 1);
     collectEffects(
       target,
       continuation.mapId,
-      { path, afterBattle: context.afterBattle || continuation.afterBattle },
+      {
+        path,
+        afterBattle: context.afterBattle || continuation.afterBattle,
+        selectionOffset: nextOffset,
+      },
       mapsById,
       scripts,
       summaryOf,
@@ -407,4 +421,63 @@ function uniqueGraphIssues(issues: readonly GraphIssue[]): GraphIssue[] {
     seen.add(key);
     return true;
   });
+}
+
+function shiftSelectionOperand(operand: ValueOperand, offset: number): ValueOperand {
+  if (operand.kind === "state" && operand.stateKind === "selection") {
+    return { ...operand, index: operand.index + offset };
+  }
+  return operand;
+}
+
+function shiftSelectionPath(path: PathCondition, offset: number): PathCondition {
+  switch (path.kind) {
+    case "always":
+    case "unknown":
+      return path;
+    case "not":
+      return { kind: "not", value: shiftSelectionPath(path.value, offset) };
+    case "all":
+    case "any":
+      return {
+        kind: path.kind,
+        values: path.values.map((value) => shiftSelectionPath(value, offset)),
+      };
+    case "atom": {
+      if (path.condition.kind !== "comparison") return path;
+      return {
+        kind: "atom",
+        condition: {
+          ...path.condition,
+          left: shiftSelectionOperand(path.condition.left, offset),
+          right: shiftSelectionOperand(path.condition.right, offset),
+        },
+      };
+    }
+  }
+}
+
+function maxSelectionIndex(path: PathCondition): number {
+  switch (path.kind) {
+    case "always":
+    case "unknown":
+      return -1;
+    case "not":
+      return maxSelectionIndex(path.value);
+    case "all":
+    case "any":
+      return path.values.reduce((best, value) => Math.max(best, maxSelectionIndex(value)), -1);
+    case "atom": {
+      if (path.condition.kind !== "comparison") return -1;
+      const left =
+        path.condition.left.kind === "state" && path.condition.left.stateKind === "selection"
+          ? path.condition.left.index
+          : -1;
+      const right =
+        path.condition.right.kind === "state" && path.condition.right.stateKind === "selection"
+          ? path.condition.right.index
+          : -1;
+      return Math.max(left, right);
+    }
+  }
 }
