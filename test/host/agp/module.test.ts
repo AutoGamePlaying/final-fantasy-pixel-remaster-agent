@@ -109,12 +109,14 @@ void test("执行开关接受 none、sim、live，不认识的模式启动即报
       game: "ff5",
       execute: mode,
       deps: null,
+      from: null,
       help: false,
     });
     assert.deepEqual(parseAgpCliArguments(["FF5", `--execute=${mode}`]), {
       game: "ff5",
       execute: mode,
       deps: null,
+      from: null,
       help: false,
     });
   }
@@ -125,6 +127,18 @@ void test("执行开关接受 none、sim、live，不认识的模式启动即报
   assert.throws(
     () => parseAgpCliArguments(["ff5", "--execute", "auto"]),
     /不认识的 execute 模式.*none、sim、live/u,
+  );
+});
+
+void test("--from 段:站 解析成从 0 开始的续跑位置，只用于执行", () => {
+  assert.deepEqual(parseAgpCliArguments(["ff5", "--execute", "live", "--from", "10:9"]).from, {
+    segment: 9,
+    station: 8,
+  });
+  assert.throws(() => parseAgpCliArguments(["ff5", "--from", "10:9"]), /--from 只用于执行/u);
+  assert.throws(
+    () => parseAgpCliArguments(["ff5", "--execute", "sim", "--from", "0:1"]),
+    /从 1 开始/u,
   );
 });
 

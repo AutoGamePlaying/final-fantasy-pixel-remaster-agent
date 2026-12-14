@@ -17,6 +17,7 @@ import {
   type ChapterProgress,
   type ChapterRunResult,
   type PlanStation,
+  type ResumePosition,
   type RunEventInput,
   type StationTarget,
 } from "../../runner/index.ts";
@@ -85,6 +86,8 @@ export interface ChapterStepperOptions {
   readonly runtime?: ChapterRuntimeFactory;
   /** Test seam: replace mode-specific assemblies without touching real machines. */
   readonly assembly?: ChapterRuntimeAssembly;
+  /** Resume at this zero-based station even when progress says done (like `--from`). */
+  readonly from?: ResumePosition;
   readonly now?: () => Date;
   readonly warn?: (message: string) => void;
 }
@@ -260,6 +263,7 @@ export class ChapterStepper {
   private readonly progressPath: string;
   private readonly runtime: ChapterRuntimeFactory | undefined;
   private readonly assembly: ChapterRuntimeAssembly | undefined;
+  private readonly from: ResumePosition | undefined;
   private readonly now: () => Date;
   private readonly warn: ((message: string) => void) | undefined;
 
@@ -287,6 +291,7 @@ export class ChapterStepper {
     this.progressPath = options.progressPath ?? chapterProgressPath(options.game, this.env);
     this.runtime = options.runtime;
     this.assembly = options.assembly;
+    this.from = options.from;
     this.now = options.now ?? (() => new Date());
     this.warn = options.warn;
   }
@@ -391,7 +396,7 @@ export class ChapterStepper {
     this.latestProgress = resumable;
     this.seedDoneKeys(resumable);
 
-    if (resumable !== null && resumable.status === "done") {
+    if (resumable !== null && resumable.status === "done" && this.from === undefined) {
       const metrics = metricsOfProgress(resumable, plan);
       const summary = `第 ${plan.chapter} 章已完成（${metrics.stationsDone}/${metrics.stationsTotal} 站）`;
       this.terminal = {
@@ -563,6 +568,7 @@ export class ChapterStepper {
         progressPath: this.progressPath,
         ...(this.runtime === undefined ? {} : { runtime: this.runtime }),
         ...(this.assembly === undefined ? {} : { assembly: this.assembly }),
+        ...(this.from === undefined ? {} : { from: this.from }),
         beforeStation,
         onEvent: (event) => {
           this.observeEvent(event);

@@ -10,6 +10,7 @@
 
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { parseResumePosition, type ResumePosition } from "../../runner/index.ts";
 import { byKey, describeError, Redactor } from "../../shared/index.ts";
 import { assertAgpExecuteMode, createAgpGameModule, serveAgpStdio } from "../agp/index.ts";
 import type { ExecuteMode } from "../chapter-exec.ts";
@@ -18,11 +19,13 @@ export interface AgpCliArguments {
   readonly game: string;
   readonly execute: ExecuteMode;
   readonly deps: string | null;
+  /** `--from 段:站` (1-based): resume execution there, like `chapter-run.ts --from`. */
+  readonly from: ResumePosition | null;
   readonly help: boolean;
 }
 
 const USAGE =
-  "用法：node src/host/cli/agp-module.ts <ffN> [--execute none|sim|live] [--deps <目录>]";
+  "用法：node src/host/cli/agp-module.ts <ffN> [--execute none|sim|live] [--deps <目录>] [--from 段:站]";
 
 function redirectConsoleStdoutToStderr(): void {
   const writeStderr = (...args: unknown[]): void => {
@@ -43,7 +46,7 @@ function valueAfter(argv: readonly string[], index: number, flag: string): strin
 
 export function parseAgpCliArguments(argv: readonly string[]): AgpCliArguments {
   if (argv.includes("--help") || argv.includes("-h")) {
-    return { game: "ff5", execute: "none", deps: null, help: true };
+    return { game: "ff5", execute: "none", deps: null, from: null, help: true };
   }
   const rawGame = argv[0];
   if (rawGame === undefined || rawGame.startsWith("-")) {
@@ -52,6 +55,7 @@ export function parseAgpCliArguments(argv: readonly string[]): AgpCliArguments {
   const game = byKey(rawGame).key;
   let rawExecute: string | undefined;
   let deps: string | null = null;
+  let from: ResumePosition | null = null;
 
   for (let index = 1; index < argv.length; index += 1) {
     const arg = argv[index];
@@ -66,13 +70,19 @@ export function parseAgpCliArguments(argv: readonly string[]): AgpCliArguments {
       index += 1;
     } else if (arg.startsWith("--deps=")) {
       deps = arg.slice("--deps=".length);
+    } else if (arg === "--from") {
+      from = parseResumePosition(valueAfter(argv, index, "--from"));
+      index += 1;
     } else {
       throw new Error(`不认识的参数「${arg}」；${USAGE}`);
     }
   }
 
   const execute = assertAgpExecuteMode(rawExecute);
-  return { game, execute, deps, help: false };
+  if (from !== null && execute === "none") {
+    throw new Error("--from 只用于执行（--execute sim 或 live）");
+  }
+  return { game, execute, deps, from, help: false };
 }
 
 function buildEnvRedactor(env: NodeJS.ProcessEnv): Redactor {
@@ -106,6 +116,7 @@ async function main(): Promise<void> {
       game: parsed.game,
       execute: parsed.execute,
       env,
+      ...(parsed.from === null ? {} : { from: parsed.from }),
       log: (message) => {
         writeDiagnostic(redactor, message);
       },

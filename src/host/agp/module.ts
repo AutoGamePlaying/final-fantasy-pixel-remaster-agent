@@ -11,6 +11,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { byKey, describeError, isRecord, REPO } from "../../shared/index.ts";
+import type { ResumePosition } from "../../runner/index.ts";
 import type {
   ChapterRuntimeAssembly,
   ChapterRuntimeFactory,
@@ -70,6 +71,8 @@ export interface AgpModuleOptions {
   readonly game: string;
   /** Execution switch: `"none"` (default), `"sim"`, or `"live"`. */
   readonly execute?: string;
+  /** Resume execution at this zero-based station instead of the recorded cursor. */
+  readonly from?: ResumePosition;
   readonly env?: NodeJS.ProcessEnv;
   readonly moduleVersion?: string;
   readonly toolTimeoutMs?: number;
@@ -322,6 +325,7 @@ export class AgpGameModule implements AgpProtocolHandler {
               ...(options.progressPath === undefined ? {} : { progressPath: options.progressPath }),
               ...(options.runtime === undefined ? {} : { runtime: options.runtime }),
               ...(options.assembly === undefined ? {} : { assembly: options.assembly }),
+              ...(options.from === undefined ? {} : { from: options.from }),
               ...(options.now === undefined ? {} : { now: options.now }),
               ...(options.log === undefined ? {} : { warn: options.log }),
             });

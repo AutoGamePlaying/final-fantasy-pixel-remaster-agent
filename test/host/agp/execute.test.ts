@@ -358,6 +358,81 @@ void test("存好小计划后反复调用 run_chapter_step 逐站执行到 done�
   await mod.dispose();
 });
 
+void test("章已完成时 from 让执行从指定站重跑（真机重开读档后补完章尾）", async () => {
+  const env = await makeDepsEnv();
+  const plan = makeTwoSegmentPlan();
+  await saveApprovedPlan(env, plan);
+
+  const callStep = async (
+    dispatch: ReturnType<typeof createAgpDispatcher>,
+    id: number,
+    runId: string,
+  ): Promise<ReturnType<typeof extractStepValue>> =>
+    extractStepValue(
+      assertSuccess(
+        await rpc(dispatch, id, AGP_METHODS.toolsCall, {
+          name: RUN_CHAPTER_STEP_TOOL_NAME,
+          args: {},
+          run_id: runId,
+        }),
+      ) as ToolsCallResult,
+    );
+
+  // First run the whole chapter to done.
+  const first = createAgpGameModule({ game: "ff5", execute: "sim", env });
+  const firstDispatch = createAgpDispatcher(first);
+  await initDispatcher(firstDispatch);
+  assertSuccess(
+    await rpc(firstDispatch, 2, AGP_METHODS.sessionStart, {
+      session: { run_id: "run-first", start_save: null },
+    }),
+  );
+  let value = await callStep(firstDispatch, 3, "run-first");
+  for (let id = 4; value.state === "running" && id < 10; id += 1) {
+    value = await callStep(firstDispatch, id, "run-first");
+  }
+  assert.equal(value.state, "done");
+  await rpc(firstDispatch, 20, AGP_METHODS.sessionEnd);
+  await first.dispose();
+
+  // Without from, a finished chapter answers done at once.
+  const plain = createAgpGameModule({ game: "ff5", execute: "sim", env });
+  const plainDispatch = createAgpDispatcher(plain);
+  await initDispatcher(plainDispatch);
+  assertSuccess(
+    await rpc(plainDispatch, 2, AGP_METHODS.sessionStart, {
+      session: { run_id: "run-plain", start_save: null },
+    }),
+  );
+  const finished = await callStep(plainDispatch, 3, "run-plain");
+  assert.equal(finished.state, "done");
+  assert.equal(finished.station, null);
+  await rpc(plainDispatch, 4, AGP_METHODS.sessionEnd);
+  await plain.dispose();
+
+  // With from = segment 2 station 1 (0-based 1:0) the last station runs again.
+  const again = createAgpGameModule({
+    game: "ff5",
+    execute: "sim",
+    env,
+    from: { segment: 1, station: 0 },
+  });
+  const againDispatch = createAgpDispatcher(again);
+  await initDispatcher(againDispatch);
+  assertSuccess(
+    await rpc(againDispatch, 2, AGP_METHODS.sessionStart, {
+      session: { run_id: "run-again", start_save: null },
+    }),
+  );
+  const rerun = await callStep(againDispatch, 3, "run-again");
+  assert.equal(rerun.state, "done");
+  assert.equal(rerun.segment, 1);
+  assert.equal(rerun.station, 0);
+  assert.equal(rerun.status, "done");
+  await rpc(againDispatch, 4, AGP_METHODS.sessionEnd);
+  await again.dispose();
+});
+
 void test("中途 session/end 后，同实例新会话与新模块实例都从下一站续跑直到 done", async () => {
   const env = await makeDepsEnv();
   await saveApprovedPlan(env, makeTwoSegmentPlan());

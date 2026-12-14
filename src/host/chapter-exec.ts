@@ -91,6 +91,8 @@ export interface ChapterExecutionOptions {
   /** Test seam: replace only the mode-specific assembly; production never connects in tests. */
   readonly assembly?: ChapterRuntimeAssembly;
   readonly beforeStation?: ChapterOptions["beforeStation"];
+  /** Forced resume position (zero-based), as `chapter-run.ts --from`. */
+  readonly from?: ChapterOptions["from"];
   readonly onEvent?: (event: RunEventInput) => void;
   readonly now?: () => Date;
   readonly warn?: (message: string) => void;
@@ -275,6 +277,7 @@ export async function runChapterExecution(
       progressPath,
       now,
       ...(options.beforeStation === undefined ? {} : { beforeStation: options.beforeStation }),
+      ...(options.from === undefined || options.from === null ? {} : { from: options.from }),
     });
   } finally {
     await logger.flush();
