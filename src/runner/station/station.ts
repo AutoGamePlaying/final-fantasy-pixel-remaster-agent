@@ -42,6 +42,7 @@ import type {
   PlanBoss,
   PlanStation,
   SegmentPlan,
+  StationTarget,
 } from "../plan/index.ts";
 import { battleHooksFor, battleStep, fightCurrent } from "./battle.ts";
 import { withSegment } from "./context.ts";
@@ -162,12 +163,79 @@ function settleFailure(
   }
 }
 
+function questionSummary(choice: {
+  readonly question: { readonly lines: readonly string[] } | null;
+}): string | null {
+  const lines = choice.question?.lines.filter((line) => line.trim() !== "") ?? [];
+  return lines.length === 0 ? null : lines.join(" / ");
+}
+
 function questionText(choice: {
   readonly question: { readonly lines: readonly string[] } | null;
   readonly options: readonly string[];
 }): string {
-  const lines = choice.question?.lines.filter((line) => line.trim() !== "") ?? [];
-  return `${lines.length === 0 ? "没有读到问题" : lines.join(" / ")};选项:${choice.options.join("、") || "(空)"}`;
+  return `${questionSummary(choice) ?? "没有读到问题"};选项:${choice.options.join("、") || "(空)"}`;
+}
+
+function sameCell(
+  left: readonly [number, number] | undefined,
+  right: readonly [number, number] | undefined,
+): boolean {
+  if (left === undefined || right === undefined) return left === right;
+  return left[0] === right[0] && left[1] === right[1];
+}
+
+function sameTarget(left: StationTarget, right: StationTarget): boolean {
+  switch (left.kind) {
+    case "map":
+      return right.kind === "map" && left.mapId === right.mapId;
+    case "event":
+      return (
+        right.kind === "event" &&
+        left.mapId === right.mapId &&
+        left.file === right.file &&
+        left.entityId === right.entityId
+      );
+    case "npc":
+      return (
+        right.kind === "npc" &&
+        left.mapId === right.mapId &&
+        left.file === right.file &&
+        left.entityId === right.entityId
+      );
+    case "chest":
+      return right.kind === "chest" && left.mapId === right.mapId && left.flagId === right.flagId;
+    case "hiddenItem":
+      return (
+        right.kind === "hiddenItem" &&
+        left.mapId === right.mapId &&
+        left.flagId === right.flagId &&
+        sameCell(left.cell, right.cell) &&
+        left.contentId === right.contentId
+      );
+    case "shop":
+      return right.kind === "shop" && left.shopId === right.shopId;
+    case "boss":
+      return right.kind === "boss" && left.groupId === right.groupId;
+    case "exit":
+      return (
+        right.kind === "exit" &&
+        left.mapId === right.mapId &&
+        sameCell(left.cell, right.cell) &&
+        left.toMap === right.toMap &&
+        left.toPoint === right.toPoint
+      );
+    case "savePoint":
+      return (
+        right.kind === "savePoint" && left.mapId === right.mapId && sameCell(left.cell, right.cell)
+      );
+    case "restorePoint":
+      return (
+        right.kind === "restorePoint" &&
+        left.mapId === right.mapId &&
+        sameCell(left.cell, right.cell)
+      );
+  }
 }
 
 function nodeReference(
@@ -278,6 +346,7 @@ async function answerChoice(
   station: PlanStation,
   choice: StoryChoice,
   prior: readonly StationEvidence[],
+  nextStation: PlanStation | null = null,
 ): Promise<StationOutcome> {
   if (station.choose === undefined) {
     return needsHandling(
@@ -299,10 +368,28 @@ async function answerChoice(
       choice,
     );
   }
-  const rows = [...prior, evidence("choice", `选择了「${selected.option}」(${selected.index})`)];
+  const answered = questionSummary(choice);
+  const choiceEvidence =
+    answered === null
+      ? `选择了「${selected.option}」(${selected.index})`
+      : `回答「${answered}」：选择了「${selected.option}」(${selected.index})`;
+  const rows = [...prior, evidence("choice", choiceEvidence)];
   const settled = await settleScene(context);
   if (settled.kind === "free") return done(rows, `选项「${selected.option}」已确认`);
   if (settled.kind === "choice") {
+    // 12-15 (task 110): an event can ask several questions in sequence (e.g. sc_e_0210).
+    // When the next planned station is also `choose` on the exact same target object, mark
+    // this station done so the next `choose` station picks up the visible choice screen.
+    if (
+      station.do === "choose" &&
+      nextStation !== null &&
+      nextStation.do === "choose" &&
+      sameTarget(station.target, nextStation.target)
+    ) {
+      const followUp = questionSummary(settled.choice) ?? "没有读到问题";
+      const note = `又出现选项：${followUp}，交给下一站`;
+      return done([...rows, evidence("choice", note)], `选项「${selected.option}」已确认；${note}`);
+    }
     return needsHandling(
       "unanswered-choice",
       `选了「${selected.option}」后又出现选项:${questionText(settled.choice)}`,
@@ -1275,17 +1362,20 @@ async function runChoose(
   context: StationContext,
   station: PlanStation,
   resolved: ResolvedTarget,
+  nextStation: PlanStation | null,
 ): Promise<StationOutcome> {
   const current = await observe(context.io);
   if (current.scene.kind === "choice") {
-    return await answerChoice(context, station, current.scene.choice, []);
+    return await answerChoice(context, station, current.scene.choice, [], nextStation);
   }
   if (resolved.kind !== "interact") {
     if (resolved.kind !== "map") {
       return failure("invalid-station", `选项站不能指向 ${resolved.kind}`);
     }
     const settled = await settleScene(context);
-    if (settled.kind === "choice") return await answerChoice(context, station, settled.choice, []);
+    if (settled.kind === "choice") {
+      return await answerChoice(context, station, settled.choice, [], nextStation);
+    }
     if (settled.kind === "free") return failure("choice-failed", "选项站没有出现选项", true);
     return settleFailure(settled);
   }
@@ -1293,7 +1383,9 @@ async function runChoose(
   if (blocked !== null) return blocked;
   if (resolved.triggerMode === "auto") {
     const settled = await settleScene(context);
-    if (settled.kind === "choice") return await answerChoice(context, station, settled.choice, []);
+    if (settled.kind === "choice") {
+      return await answerChoice(context, station, settled.choice, [], nextStation);
+    }
     if (settled.kind === "free") return failure("choice-failed", "自动事件没有出现选项", true);
     return settleFailure(settled);
   }
@@ -1316,6 +1408,7 @@ async function runChoose(
         station,
         reached.handoff.scene.choice,
         interactionEvidence(reached.handoff),
+        nextStation,
       );
     }
     return handling;
@@ -1324,7 +1417,7 @@ async function runChoose(
     // A stepped event can stop the walk on its choice; a choose station answers it here.
     const scene = await observe(context.io);
     if (scene.scene.kind === "choice") {
-      return await answerChoice(context, station, scene.scene.choice, []);
+      return await answerChoice(context, station, scene.scene.choice, [], nextStation);
     }
     // 12-13 live: after the pirate-ship story (map 198 sc_e_0013) the game was still loading the
     // world map when chapter 1 segment 6 station 1 (choose 否 for sc_e_0014) began. The walk failed
@@ -1333,7 +1426,7 @@ async function runChoose(
     if (scene.scene.kind !== "free") {
       const settled = await settleScene(context, { initial: scene });
       if (settled.kind === "choice") {
-        return await answerChoice(context, station, settled.choice, []);
+        return await answerChoice(context, station, settled.choice, [], nextStation);
       }
     }
     return failure(reached.reason, reached.detail, reached.retryable);
@@ -1352,7 +1445,13 @@ async function runChoose(
   }
   if (acted.kind === "handoff" && acted.reason === "choice") {
     if (acted.scene.kind !== "choice") return needsHandling("off-plan", acted.detail);
-    return await answerChoice(context, station, acted.scene.choice, interactionEvidence(acted));
+    return await answerChoice(
+      context,
+      station,
+      acted.scene.choice,
+      interactionEvidence(acted),
+      nextStation,
+    );
   }
   if (acted.kind === "handoff") {
     return needsHandling(
@@ -1370,6 +1469,7 @@ async function runAction(
   context: StationContext,
   station: PlanStation,
   resolved: ResolvedTarget,
+  nextStation: PlanStation | null,
 ): Promise<StationOutcome> {
   switch (station.do) {
     case "story": {
@@ -1404,7 +1504,7 @@ async function runAction(
     case "buy":
       return await runBuy(context, resolved, station);
     case "choose":
-      return await runChoose(context, station, resolved);
+      return await runChoose(context, station, resolved, nextStation);
     case "boss":
       if (resolved.kind !== "boss")
         return failure("invalid-station", `首领站不能指向 ${resolved.kind}`);
@@ -1439,6 +1539,7 @@ export interface StationRunOptions {
 }
 
 function handoffChoice(
+  station: PlanStation,
   outcome: StationOutcome,
   next: PlanStation,
 ): Extract<StationOutcome, { readonly kind: "done" }> | null {
@@ -1446,6 +1547,15 @@ function handoffChoice(
     outcome.kind !== "needs-handling" ||
     outcome.need !== "unanswered-choice" ||
     next.do !== "choose"
+  ) {
+    return null;
+  }
+  // 12-15 (task 110): a `choose` station that already had an answer only hands off a follow-up
+  // choice inside `answerChoice` when the next station targets the same object; never mask a
+  // mismatched target or invalid choice option as a generic handoff.
+  if (
+    station.do === "choose" &&
+    (station.choose !== undefined || !sameTarget(station.target, next.target))
   ) {
     return null;
   }
@@ -1597,7 +1707,7 @@ export async function runStation(
       if (preBlocked !== null) {
         outcome = await withChoiceReport(context, station, preBlocked);
       } else {
-        outcome = await runAction(context, station, resolved.target);
+        outcome = await runAction(context, station, resolved.target, handoffTo);
         outcome = await withChoiceReport(context, station, outcome);
         if (
           station.do === "story" &&
@@ -1607,7 +1717,7 @@ export async function runStation(
           if (moved !== null) outcome = moved;
         }
         if (handoffTo !== null) {
-          const handoff = handoffChoice(outcome, handoffTo);
+          const handoff = handoffChoice(station, outcome, handoffTo);
           if (handoff !== null) {
             outcome = handoff;
             handedOff = true;
