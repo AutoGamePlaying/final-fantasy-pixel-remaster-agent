@@ -51,3 +51,110 @@ void test("文本超过上限时按码点截断并留下省略说明", () => {
   assert.match(text, /事实单太长/u);
   assert.ok(!text.includes("### 说明"), "tail must be cut");
 });
+
+void test("同轮多问题选项事件文本说明只会问其中一个", () => {
+  const exclusiveFacts = {
+    ...facts,
+    choices: [
+      {
+        reference: { kind: "npc" as const, mapId: 10, file: "entity_default.json", entityId: 9 },
+        mapId: 10,
+        scriptName: "sc_npc_0009",
+        eventName: "测试向导",
+        trigger: "confirm" as const,
+        questions: [
+          {
+            round: 0,
+            questionKey: "Q1",
+            question: "要去新手馆吗？",
+            optionCount: 2,
+            options: ["是", "否"],
+          },
+          {
+            round: 0,
+            questionKey: "Q2",
+            question: "已经很熟练了吗？",
+            optionCount: 2,
+            options: ["是", "否"],
+          },
+        ],
+      },
+    ],
+  };
+  const text = chapterFactsText(exclusiveFacts);
+  assert.match(text, /共 2 个问题，按剧情进度只会问其中一个（写一个 choose 站）/u);
+  assert.match(text, / {2}- 要去新手馆吗？；选项：0「是」、1「否」/u);
+  assert.match(text, / {2}- 已经很熟练了吗？；选项：0「是」、1「否」/u);
+  assert.doesNotMatch(text, /最多连问/u);
+});
+
+void test("连问选项事件文本标出最多连问和第几问，同轮多问标按条件其一", () => {
+  const sequentialFacts = {
+    ...facts,
+    choices: [
+      {
+        reference: { kind: "event" as const, mapId: 10, file: "entity_default.json", entityId: 9 },
+        mapId: 10,
+        scriptName: "sc_e_0009",
+        eventName: "测试出口",
+        trigger: "step" as const,
+        questions: [
+          {
+            round: 0,
+            questionKey: "Q1",
+            question: "要离开吗？",
+            optionCount: 2,
+            options: ["是", "否"],
+          },
+          {
+            round: 1,
+            questionKey: "Q2",
+            question: "要看说明吗？",
+            optionCount: 2,
+            options: ["是", "否"],
+          },
+        ],
+      },
+      {
+        reference: { kind: "event" as const, mapId: 10, file: "entity_default.json", entityId: 10 },
+        mapId: 10,
+        scriptName: "sc_e_0010",
+        eventName: "测试混合连问",
+        trigger: "confirm" as const,
+        questions: [
+          {
+            round: 0,
+            questionKey: "M1A",
+            question: "第 1 轮条件 A？",
+            optionCount: 2,
+            options: ["是", "否"],
+          },
+          {
+            round: 0,
+            questionKey: "M1B",
+            question: "第 1 轮条件 B？",
+            optionCount: 2,
+            options: ["是", "否"],
+          },
+          {
+            round: 1,
+            questionKey: "M2",
+            question: "第 2 轮追问？",
+            optionCount: 2,
+            options: ["是", "否"],
+          },
+        ],
+      },
+    ],
+  };
+  const text = chapterFactsText(sequentialFacts);
+  assert.match(
+    text,
+    /测试出口；触发：踩上；最多连问 2 个问题：后一问在答完前一问后、条件满足时才出现；每个出现的问题一个 choose 站，同一事件按顺序连着写/u,
+  );
+  assert.match(text, / {2}- 第 1 问：要离开吗？；选项：0「是」、1「否」/u);
+  assert.match(text, / {2}- 第 2 问：要看说明吗？；选项：0「是」、1「否」/u);
+  assert.match(text, / {2}- 第 1 问（按条件其一）：第 1 轮条件 A？；选项：0「是」、1「否」/u);
+  assert.match(text, / {2}- 第 1 问（按条件其一）：第 1 轮条件 B？；选项：0「是」、1「否」/u);
+  assert.match(text, / {2}- 第 2 问：第 2 轮追问？；选项：0「是」、1「否」/u);
+});

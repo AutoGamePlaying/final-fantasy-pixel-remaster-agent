@@ -192,13 +192,24 @@ export interface StoryFlagWriteFact {
   readonly value: boolean;
 }
 
+export interface ChoiceQuestionFact {
+  /** Zero-based question round: max referenced `MessageSelection` index + 1, or 0 if none. */
+  readonly round: number;
+  readonly questionKey: string | null;
+  readonly question: string | null;
+  /** Expected number of options from `Select` (mode 0/omitted is the 2-option yes/no prompt). */
+  readonly optionCount: number;
+  /** Localized option texts from the message table (same lookup as task 108); empty when unknown. */
+  readonly options: readonly string[];
+}
+
 export interface ChoiceEventFact {
   readonly reference: EventReference | NpcReference | null;
   readonly mapId: number;
+  readonly scriptName: string;
   readonly eventName: string;
   readonly trigger: "step" | "confirm";
-  readonly questionKey: string | null;
-  readonly question: string | null;
+  readonly questions: readonly ChoiceQuestionFact[];
 }
 
 export interface StoryEventFact {

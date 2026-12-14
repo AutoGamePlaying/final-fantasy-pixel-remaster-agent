@@ -1,2 +1,6 @@
 TEST_CHOICE_QUESTION	要测试吗？
 TEST_BED_PROMPT	要休息吗？
+TEST_MULTI_Q1	第一问：要继续吗？
+TEST_MULTI_Q2	第二问：要看说明吗？
+TEST_BRANCH_Q1	旗标未置位时的提问？
+TEST_BRANCH_Q2	旗标已置位时的提问？

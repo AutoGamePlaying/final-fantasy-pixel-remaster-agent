@@ -91,6 +91,44 @@
       "layer": null,
       "condition": null,
       "inline": false
+    },
+    {
+      "file": "ev_flow_multi_choice.json",
+      "name": "流程多选项事件",
+      "cell": [4, 1],
+      "rect": {
+        "x1": 4,
+        "y1": 1,
+        "x2": 4,
+        "y2": 1
+      },
+      "scriptId": 2006,
+      "objectType": 2,
+      "entityId": 205,
+      "encounterGroupId": null,
+      "monsterIds": null,
+      "layer": null,
+      "condition": null,
+      "inline": false
+    },
+    {
+      "file": "ev_flow_branch_choice.json",
+      "name": "流程分支选项事件",
+      "cell": [2, 1],
+      "rect": {
+        "x1": 2,
+        "y1": 1,
+        "x2": 2,
+        "y2": 1
+      },
+      "scriptId": 2007,
+      "objectType": 2,
+      "entityId": 206,
+      "encounterGroupId": null,
+      "monsterIds": null,
+      "layer": null,
+      "condition": null,
+      "inline": false
     }
   ],
   "jumps": [],

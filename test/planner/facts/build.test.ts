@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import test from "node:test";
-import { buildChapterFacts } from "../../../src/planner/facts/build.ts";
+import {
+  loadFlagGraph,
+  loadGameData,
+  parseMessageTable,
+  type PathCondition,
+} from "../../../src/data/index.ts";
+import { buildChapterFacts, choiceEventFacts } from "../../../src/planner/facts/build.ts";
 import { chapterFactsText } from "../../../src/planner/facts/text.ts";
 import type { GameProfile } from "../../../src/skills/index.ts";
 import { validateSegmentPlan } from "../../../src/runner/plan/validate.ts";
@@ -199,16 +207,365 @@ void test("不写主线旗标的踩格选项事件也带引用、触发方式和
     {
       reference: { kind: "event", mapId: 10, file: "entity_default.json", entityId: 9 },
       mapId: 10,
+      scriptName: "sc_e_0009",
       eventName: "测试离开",
       trigger: "step",
-      questionKey: "TEST_LEAVE",
-      question: "要离开测试镇吗？",
+      questions: [
+        {
+          round: 0,
+          questionKey: "TEST_LEAVE",
+          question: "要离开测试镇吗？",
+          optionCount: 2,
+          options: [],
+        },
+      ],
     },
   ]);
   assert.equal(
     facts.story.some((event) => event.eventName === "测试离开"),
     false,
   );
+});
+
+void test("含连问 Select 的事件按轮次区分并在事实单里标出第几问", () => {
+  const baseEffect = {
+    instructionIndex: 1,
+    entryPoint: 0,
+    segment: "main",
+    path: { kind: "always" as const },
+    occurrence: "unconditional" as const,
+  };
+  const secondPath: PathCondition = {
+    kind: "all",
+    values: [
+      {
+        kind: "not",
+        value: {
+          kind: "atom",
+          condition: {
+            kind: "comparison",
+            left: { kind: "state", stateKind: "selection", name: "MessageSelection", index: 0 },
+            operator: "＝",
+            right: { kind: "immediate", value: 1 },
+          },
+        },
+      },
+      {
+        kind: "not",
+        value: {
+          kind: "atom",
+          condition: {
+            kind: "comparison",
+            left: { kind: "state", stateKind: "flag", name: "ScenarioFlag1", index: 5 },
+            operator: "＝",
+            right: { kind: "immediate", value: 1 },
+          },
+        },
+      },
+    ],
+  };
+  const makeEventEffect = (
+    instructionIndex: number,
+    effect: (typeof syntheticNodes)[number]["effects"][number]["effect"],
+    path: PathCondition = { kind: "always" },
+  ) => ({
+    scriptName: "sc_e_0009",
+    scriptLocation: "Test/test.json",
+    instructionIndex,
+    path,
+    afterBattle: false,
+    effect,
+  });
+  const multiNodes = syntheticNodes.map((node) =>
+    node.mapId === 10 && node.entityId === 9
+      ? {
+          ...node,
+          effects: [
+            makeEventEffect(1, {
+              ...baseEffect,
+              instructionIndex: 1,
+              kind: "message",
+              key: "TEST_LEAVE",
+              funfare: false,
+            }),
+            makeEventEffect(2, {
+              ...baseEffect,
+              instructionIndex: 2,
+              kind: "choice",
+              mode: 0,
+              defaultChoice: 0,
+            }),
+            makeEventEffect(
+              8,
+              {
+                ...baseEffect,
+                instructionIndex: 8,
+                kind: "message",
+                key: "TEST_TUTORIAL",
+                funfare: false,
+              },
+              secondPath,
+            ),
+            makeEventEffect(
+              9,
+              {
+                ...baseEffect,
+                instructionIndex: 9,
+                kind: "choice",
+                mode: 0,
+                defaultChoice: 0,
+              },
+              secondPath,
+            ),
+          ],
+        }
+      : node,
+  );
+  const messages = new Map([
+    ...syntheticMessages,
+    ["TEST_TUTORIAL", "要听系统说明吗？"],
+    ["MSG_SYSTEM_099", "是"],
+    ["MSG_SYSTEM_100", "否"],
+  ]);
+  const facts = buildChapterFacts({
+    game: "ff5",
+    range: syntheticRange,
+    data: syntheticData,
+    guide: syntheticGuide,
+    aliases: syntheticAliases,
+    nodes: multiNodes,
+    messages,
+  });
+  assert.deepEqual(facts.choices, [
+    {
+      reference: { kind: "event", mapId: 10, file: "entity_default.json", entityId: 9 },
+      mapId: 10,
+      scriptName: "sc_e_0009",
+      eventName: "测试离开",
+      trigger: "step",
+      questions: [
+        {
+          round: 0,
+          questionKey: "TEST_LEAVE",
+          question: "要离开测试镇吗？",
+          optionCount: 2,
+          options: ["是", "否"],
+        },
+        {
+          round: 1,
+          questionKey: "TEST_TUTORIAL",
+          question: "要听系统说明吗？",
+          optionCount: 2,
+          options: ["是", "否"],
+        },
+      ],
+    },
+  ]);
+
+  const text = chapterFactsText(facts);
+  assert.match(
+    text,
+    /选项事件 \{"kind":"event","mapId":10,"file":"entity_default\.json","entityId":9\} 测试离开；触发：踩上；最多连问 2 个问题：后一问在答完前一问后、条件满足时才出现；每个出现的问题一个 choose 站，同一事件按顺序连着写/u,
+  );
+  assert.match(text, / {2}- 第 1 问：要离开测试镇吗？；选项：0「是」、1「否」/u);
+  assert.match(text, / {2}- 第 2 问：要听系统说明吗？；选项：0「是」、1「否」/u);
+});
+
+void test("按旗标互斥的两问事件两问都是第 0 轮且按指令下标稳定排序", () => {
+  const baseEffect = {
+    instructionIndex: 1,
+    entryPoint: 0,
+    segment: "main",
+    path: { kind: "always" as const },
+    occurrence: "unconditional" as const,
+  };
+  const flagOn: PathCondition = {
+    kind: "atom",
+    condition: {
+      kind: "comparison",
+      left: { kind: "state", stateKind: "flag", name: "ScenarioFlag1", index: 125 },
+      operator: "＝",
+      right: { kind: "immediate", value: 1 },
+    },
+  };
+  const flagOff: PathCondition = { kind: "not", value: flagOn };
+  const makeEventEffect = (
+    instructionIndex: number,
+    effect: (typeof syntheticNodes)[number]["effects"][number]["effect"],
+    path: PathCondition,
+  ) => ({
+    scriptName: "sc_e_0009",
+    scriptLocation: "Test/test.json",
+    instructionIndex,
+    path,
+    afterBattle: false,
+    effect,
+  });
+  const branchNodes = syntheticNodes.map((node) =>
+    node.mapId === 10 && node.entityId === 9
+      ? {
+          ...node,
+          effects: [
+            makeEventEffect(
+              14,
+              {
+                ...baseEffect,
+                instructionIndex: 14,
+                kind: "message",
+                key: "TEST_LATE",
+                funfare: false,
+              },
+              flagOn,
+            ),
+            makeEventEffect(
+              15,
+              {
+                ...baseEffect,
+                instructionIndex: 15,
+                kind: "choice",
+                mode: 0,
+                defaultChoice: 0,
+              },
+              flagOn,
+            ),
+            makeEventEffect(
+              3,
+              {
+                ...baseEffect,
+                instructionIndex: 3,
+                kind: "message",
+                key: "TEST_EARLY",
+                funfare: false,
+              },
+              flagOff,
+            ),
+            makeEventEffect(
+              4,
+              {
+                ...baseEffect,
+                instructionIndex: 4,
+                kind: "choice",
+                mode: 0,
+                defaultChoice: 0,
+              },
+              flagOff,
+            ),
+          ],
+        }
+      : node,
+  );
+  const messages = new Map([
+    ...syntheticMessages,
+    ["TEST_EARLY", "前期提问？"],
+    ["TEST_LATE", "后期提问？"],
+    ["MSG_SYSTEM_099", "是"],
+    ["MSG_SYSTEM_100", "否"],
+  ]);
+  const facts = buildChapterFacts({
+    game: "ff5",
+    range: syntheticRange,
+    data: syntheticData,
+    guide: syntheticGuide,
+    aliases: syntheticAliases,
+    nodes: branchNodes,
+    messages,
+  });
+  assert.deepEqual(facts.choices[0]?.questions, [
+    {
+      round: 0,
+      questionKey: "TEST_EARLY",
+      question: "前期提问？",
+      optionCount: 2,
+      options: ["是", "否"],
+    },
+    {
+      round: 0,
+      questionKey: "TEST_LATE",
+      question: "后期提问？",
+      optionCount: 2,
+      options: ["是", "否"],
+    },
+  ]);
+
+  const text = chapterFactsText(facts);
+  assert.match(
+    text,
+    /选项事件 \{"kind":"event","mapId":10,"file":"entity_default\.json","entityId":9\} 测试离开；触发：踩上；共 2 个问题，按剧情进度只会问其中一个（写一个 choose 站）/u,
+  );
+  assert.match(text, / {2}- 前期提问？；选项：0「是」、1「否」/u);
+  assert.match(text, / {2}- 后期提问？；选项：0「是」、1「否」/u);
+});
+
+void test("真实脚本 fixture 的连问与旗标互斥两问分别产出不同轮次和事实单文字", async () => {
+  const fixtureDir = join(import.meta.dirname, "..", "..", "fixtures", "io", "sim", "events");
+  const env: NodeJS.ProcessEnv = {
+    ...process.env,
+    FFPR_DEPS: fixtureDir,
+    FFPR_GAME_EXPORT: fixtureDir,
+  };
+  const [data, graph, systemTable, storyTable] = await Promise.all([
+    loadGameData("ff1", { env }),
+    loadFlagGraph("ff1", env),
+    readFile(join(fixtureDir, "ff1", "export", "Data", "Message", "system_zhc.txt"), "utf8"),
+    readFile(join(fixtureDir, "ff1", "export", "Data", "Message", "story_mes_zhc.txt"), "utf8"),
+  ]);
+  const messages = new Map<string, string>([
+    ...parseMessageTable(systemTable),
+    ...parseMessageTable(storyTable),
+  ]);
+  const choices = choiceEventFacts(data, graph.nodes, new Set([20]), messages);
+
+  const sequential = choices.find((fact) => fact.scriptName === "sc_flow_multi_choice");
+  assert.ok(sequential);
+  assert.deepEqual(sequential.questions, [
+    {
+      round: 0,
+      questionKey: "TEST_MULTI_Q1",
+      question: "第一问：要继续吗？",
+      optionCount: 2,
+      options: ["是", "否"],
+    },
+    {
+      round: 1,
+      questionKey: "TEST_MULTI_Q2",
+      question: "第二问：要看说明吗？",
+      optionCount: 2,
+      options: ["是", "否"],
+    },
+  ]);
+
+  const exclusive = choices.find((fact) => fact.scriptName === "sc_flow_branch_choice");
+  assert.ok(exclusive);
+  assert.deepEqual(exclusive.questions, [
+    {
+      round: 0,
+      questionKey: "TEST_BRANCH_Q1",
+      question: "旗标未置位时的提问？",
+      optionCount: 2,
+      options: ["是", "否"],
+    },
+    {
+      round: 0,
+      questionKey: "TEST_BRANCH_Q2",
+      question: "旗标已置位时的提问？",
+      optionCount: 2,
+      options: ["是", "否"],
+    },
+  ]);
+
+  const text = chapterFactsText({ ...build(), choices: [sequential, exclusive] });
+  assert.match(
+    text,
+    /流程多选项事件；触发：踩上；最多连问 2 个问题：后一问在答完前一问后、条件满足时才出现；每个出现的问题一个 choose 站，同一事件按顺序连着写/u,
+  );
+  assert.match(text, / {2}- 第 1 问：第一问：要继续吗？；选项：0「是」、1「否」/u);
+  assert.match(text, / {2}- 第 2 问：第二问：要看说明吗？；选项：0「是」、1「否」/u);
+  assert.match(
+    text,
+    /流程分支选项事件；触发：踩上；共 2 个问题，按剧情进度只会问其中一个（写一个 choose 站）/u,
+  );
+  assert.match(text, / {2}- 旗标未置位时的提问？；选项：0「是」、1「否」/u);
+  assert.match(text, / {2}- 旗标已置位时的提问？；选项：0「是」、1「否」/u);
 });
 
 void test("事实单里的引用键能通过 runner/plan 的结构校验", () => {

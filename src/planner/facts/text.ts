@@ -14,6 +14,7 @@ import type {
   ChapterFacts,
   ChapterMapFacts,
   ChoiceEventFact,
+  ChoiceQuestionFact,
   MonsterFact,
   ShopFact,
   StoryEventFact,
@@ -149,14 +150,55 @@ function storyLine(fact: StoryEventFact): string[] {
   ];
 }
 
-function choiceLine(fact: ChoiceEventFact): string {
+function questionTextOf(question: ChoiceQuestionFact): string {
+  const raw =
+    question.question ??
+    (question.questionKey === null ? "没有前置消息" : `消息 ${question.questionKey} 未读`);
+  return raw.replaceAll("\\n", " / ").replace(/\r?\n/gu, " / ");
+}
+
+function optionsTextOf(question: ChoiceQuestionFact): string {
+  if (question.options.length > 0) {
+    return question.options.map((label, index) => `${index}「${label}」`).join("、");
+  }
+  return `${question.optionCount} 项（文字未读）`;
+}
+
+function choiceLines(fact: ChoiceEventFact): string[] {
   const target = fact.reference === null ? "（没有可直接引用的实体）" : ref(fact.reference);
-  const question =
-    fact.question ?? (fact.questionKey === null ? "没有前置消息" : `消息 ${fact.questionKey} 未读`);
-  return (
-    `- 选项事件 ${target} ${fact.eventName}；触发：${fact.trigger === "step" ? "踩上" : "调查"}；` +
-    `问题：${question.replaceAll("\\n", " / ")}`
-  );
+  const trigger = fact.trigger === "step" ? "踩上" : "调查";
+  const first = fact.questions[0];
+  if (fact.questions.length === 1 && first !== undefined) {
+    const options = first.options.length > 0 ? `；选项：${optionsTextOf(first)}` : "";
+    return [
+      `- 选项事件 ${target} ${fact.eventName}；触发：${trigger}；问题：${questionTextOf(first)}${options}`,
+    ];
+  }
+  const maxRound = fact.questions.reduce((best, question) => Math.max(best, question.round), 0);
+  if (maxRound === 0) {
+    const header =
+      `- 选项事件 ${target} ${fact.eventName}；触发：${trigger}；` +
+      `共 ${fact.questions.length} 个问题，按剧情进度只会问其中一个（写一个 choose 站）`;
+    const items = fact.questions.map(
+      (question) => `  - ${questionTextOf(question)}；选项：${optionsTextOf(question)}`,
+    );
+    return [header, ...items];
+  }
+  const roundCounts = new Map<number, number>();
+  for (const question of fact.questions) {
+    roundCounts.set(question.round, (roundCounts.get(question.round) ?? 0) + 1);
+  }
+  const header =
+    `- 选项事件 ${target} ${fact.eventName}；触发：${trigger}；` +
+    `最多连问 ${maxRound + 1} 个问题：后一问在答完前一问后、条件满足时才出现；每个出现的问题一个 choose 站，同一事件按顺序连着写`;
+  const items = fact.questions.map((question) => {
+    const multipleInRound = (roundCounts.get(question.round) ?? 0) > 1;
+    const label = multipleInRound
+      ? `第 ${question.round + 1} 问（按条件其一）`
+      : `第 ${question.round + 1} 问`;
+    return `  - ${label}：${questionTextOf(question)}；选项：${optionsTextOf(question)}`;
+  });
+  return [header, ...items];
 }
 
 function bossLine(boss: BossFact): string[] {
@@ -235,7 +277,7 @@ export function chapterFactsText(
 
   lines.push(`### 选项事件（${facts.choices.length} 个，含非主线）`);
   if (facts.choices.length === 0) lines.push("- 本章地图没有识别到踩格或调查选项事件。");
-  for (const fact of facts.choices) lines.push(choiceLine(fact));
+  for (const fact of facts.choices) lines.push(...choiceLines(fact));
 
   lines.push(`### 首领（${facts.bosses.length} 个）`);
   if (facts.bosses.length === 0) lines.push("- 本章没有识别到首领战。");

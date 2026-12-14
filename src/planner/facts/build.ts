@@ -13,12 +13,14 @@ import {
   npcDoorOpenersForMap,
   triggerModeOf,
   type EncounterRow,
+  type EventEffect,
   type EventNode,
   type FlagGraph,
   type GameData,
   type GameMap,
   type MapDoorSwitch,
   type NpcDoorOpener,
+  type PathCondition,
   type ScriptEffect,
   type ShopDetails,
   type ValueOperand,
@@ -37,6 +39,7 @@ import type {
   ChestFact,
   ChapterMapFacts,
   ChoiceEventFact,
+  ChoiceQuestionFact,
   DoorNpcOpenerFact,
   DoorSwitchFact,
   HiddenItemFact,
@@ -244,6 +247,15 @@ function choiceOptionText(
   if (choiceIndex === null || choiceCount !== 2 || messages === undefined) return null;
   const key = YES_NO_MESSAGE_KEYS[choiceIndex];
   return key === undefined ? null : (messages.get(key) ?? null);
+}
+
+function choiceOptions(
+  optionCount: number,
+  messages: ReadonlyMap<string, string> | undefined,
+): readonly string[] {
+  if (optionCount !== 2 || messages === undefined) return [];
+  const labels = YES_NO_MESSAGE_KEYS.map((key) => messages.get(key));
+  return labels.every((label): label is string => label !== undefined) ? labels : [];
 }
 
 function uniqueNpcOpenersByDoor(
@@ -591,15 +603,61 @@ function referenceForNode(data: GameData, node: EventNode): EventReference | Npc
   return null;
 }
 
-function choiceFacts(
+function precedingMessageKey(
+  effects: readonly EventEffect[],
+  choiceIndex: number,
+  scriptName: string,
+): string | null {
+  const before = effects.slice(0, choiceIndex).reverse();
+  const sameScript = before.find(
+    (candidate) => candidate.effect.kind === "message" && candidate.scriptName === scriptName,
+  )?.effect;
+  if (sameScript?.kind === "message") return sameScript.key;
+  const anyScript = before.find((candidate) => candidate.effect.kind === "message")?.effect;
+  return anyScript?.kind === "message" ? anyScript.key : null;
+}
+
+function selectionIndexOf(operand: ValueOperand): number {
+  return operand.kind === "state" && operand.stateKind === "selection" ? operand.index : -1;
+}
+
+function maxSelectionIndex(path: PathCondition): number {
+  switch (path.kind) {
+    case "always":
+    case "unknown":
+      return -1;
+    case "not":
+      return maxSelectionIndex(path.value);
+    case "all":
+    case "any":
+      return path.values.reduce((best, value) => Math.max(best, maxSelectionIndex(value)), -1);
+    case "atom":
+      if (path.condition.kind !== "comparison") return -1;
+      return Math.max(
+        selectionIndexOf(path.condition.left),
+        selectionIndexOf(path.condition.right),
+      );
+  }
+}
+
+function questionRoundOf(path: PathCondition): number {
+  return maxSelectionIndex(path) + 1;
+}
+
+/**
+ * Step/confirm events with one or more `Select` instructions (same script, intra-script `Call`,
+ * or inlined continuations). Questions are grouped under each event ordered by round, then
+ * script name and instruction index; pass `mapIds: null` to scan every map in the graph.
+ */
+export function choiceEventFacts(
   data: GameData,
   nodes: readonly EventNode[],
-  mapIds: ReadonlySet<number>,
+  mapIds: ReadonlySet<number> | null,
   messages: ReadonlyMap<string, string> | undefined,
 ): readonly ChoiceEventFact[] {
   const found: ChoiceEventFact[] = [];
   for (const node of nodes) {
-    if (!mapIds.has(node.mapId)) continue;
+    if (mapIds !== null && !mapIds.has(node.mapId)) continue;
     const map = data.maps.find((candidate) => candidate.id === node.mapId);
     const object = map?.events.find(
       (candidate) =>
@@ -615,26 +673,48 @@ function choiceFacts(
           ? "unknown"
           : triggerModeOf(object);
     if (trigger !== "step" && trigger !== "confirm") continue;
+    const collected: {
+      readonly scriptName: string;
+      readonly instructionIndex: number;
+      readonly question: ChoiceQuestionFact;
+    }[] = [];
+    for (const [index, entry] of node.effects.entries()) {
+      if (entry.effect.kind !== "choice") continue;
+      const questionKey = precedingMessageKey(node.effects, index, entry.scriptName);
+      const optionCount =
+        entry.effect.mode === undefined || entry.effect.mode === 0 ? 2 : entry.effect.mode;
+      collected.push({
+        scriptName: entry.scriptName,
+        instructionIndex: entry.instructionIndex,
+        question: {
+          round: questionRoundOf(entry.path),
+          questionKey,
+          question: questionKey === null ? null : (messages?.get(questionKey) ?? null),
+          optionCount,
+          options: choiceOptions(optionCount, messages),
+        },
+      });
+    }
+    if (collected.length === 0) continue;
+    collected.sort(
+      (left, right) =>
+        left.question.round - right.question.round ||
+        left.scriptName.localeCompare(right.scriptName) ||
+        left.instructionIndex - right.instructionIndex,
+    );
+    const questions = collected.map((entry) => entry.question);
     const reference =
       node.objectKind !== "npc" && object !== undefined && node.entityId !== null
         ? { kind: "event" as const, mapId: node.mapId, file: object.file, entityId: node.entityId }
         : referenceForNode(data, node);
-    for (const [index, entry] of node.effects.entries()) {
-      if (entry.effect.kind !== "choice") continue;
-      const question = node.effects
-        .slice(0, index)
-        .reverse()
-        .find((candidate) => candidate.effect.kind === "message")?.effect;
-      const questionKey = question?.kind === "message" ? question.key : null;
-      found.push({
-        reference,
-        mapId: node.mapId,
-        eventName: node.objectName,
-        trigger,
-        questionKey,
-        question: questionKey === null ? null : (messages?.get(questionKey) ?? null),
-      });
-    }
+    found.push({
+      reference,
+      mapId: node.mapId,
+      scriptName: node.scriptName,
+      eventName: node.objectName,
+      trigger,
+      questions,
+    });
   }
   return found;
 }
@@ -919,7 +999,7 @@ export function buildChapterFacts(input: BuildChapterFactsInput): ChapterFacts {
     .map((fact) => mapsById.get(fact.reference.mapId))
     .filter((map): map is GameMap => map !== undefined);
   const story = selection.flagRange === null ? [] : storyFacts(data, nodes, selection.flagRange);
-  const choices = choiceFacts(data, nodes, new Set(selection.mapIds), input.messages);
+  const choices = choiceEventFacts(data, nodes, new Set(selection.mapIds), input.messages);
   const completionCandidates = story.filter((event) => event.reference?.kind === "event");
   const bosses = bossFacts(
     data,

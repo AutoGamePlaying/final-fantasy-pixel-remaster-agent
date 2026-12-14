@@ -44,3 +44,5 @@ id,script_name
 2003,sc_flow_battle
 2004,sc_flow_bad
 2005,sc_flow_battle_after
+2006,sc_flow_multi_choice
+2007,sc_flow_branch_choice
