@@ -57,3 +57,37 @@ void test("朝向分支的零目标表示顺序下一条而不是跳到入口", 
   );
   assert.equal(flow.issues.length, 0);
 });
+
+void test("ChangeMap 紧跟分支目标时视作结束，不落入另一分支的 ChangeMap", async () => {
+  const base = await fixtureScript("linear");
+  const inst = (
+    index: number,
+    mnemonic: string,
+    iValues: readonly number[] = [],
+    sValues: readonly string[] = [],
+    label = "",
+  ) => ({
+    index,
+    label,
+    mnemonic,
+    type: 1 as const,
+    comment: "",
+    operands: { iValues, rValues: [], sValues },
+  });
+  const flow = buildControlFlow({
+    ...base,
+    name: "sc_branch_map",
+    segments: [{ label: "Main", entryPoint: 0, count: 5 }],
+    instructions: [
+      inst(0, "Branch", [125, 1, 2], ["ScenarioFlag1", "＝", "imm"]),
+      inst(1, "ChangeMap", [1, 8]),
+      inst(2, "Nop", [], [], "e_125"),
+      inst(3, "ChangeMap", [19, 9]),
+      inst(4, "Exit"),
+    ],
+  });
+  assert.deepEqual(
+    flow.edges.filter((edge) => edge.from === 1),
+    [{ from: 1, kind: "exit" }],
+  );
+});

@@ -102,6 +102,7 @@ export function anyConditions(values: readonly PathCondition[]): PathCondition {
 export function buildControlFlow(script: Script): ControlFlow {
   const edges: ControlFlowEdge[] = [];
   const issues: ControlFlowIssue[] = [];
+  const localTargets = branchJumpTargets(script);
   for (const instruction of script.instructions) {
     const index = instruction.index;
     const next = index + 1 < script.instructions.length ? index + 1 : undefined;
@@ -136,6 +137,16 @@ export function buildControlFlow(script: Script): ControlFlow {
       case "GoToTitle":
       case "ShowHelpAndExit":
         edges.push({ from: index, kind: "exit" });
+        break;
+      case "ChangeMap":
+        // 12-15 (task 110): in FFPR scripts, ChangeMap ends the current script; 91 FF5 scripts
+        // (e.g. sc_20020_to_world, sc_20050_to_20051_1) place the next branch label directly
+        // after ChangeMap without Exit. Do not fall through into another branch/jump target.
+        if (next !== undefined && localTargets.has(next)) {
+          edges.push({ from: index, kind: "exit" });
+        } else {
+          addNext(next, index, edges);
+        }
         break;
       case "ChangeScript":
         addExternalEdge(instruction, "change-script", edges, issues);
@@ -354,4 +365,37 @@ function uniqueConditions(values: readonly PathCondition[]): PathCondition[] {
     }
   }
   return result;
+}
+
+function branchJumpTargets(script: Script): ReadonlySet<number> {
+  const targets = new Set<number>();
+  for (const instruction of script.instructions) {
+    switch (instruction.mnemonic) {
+      case "Jump":
+      case "BranchByOriginalAudioType": {
+        const target = integerOperand(instruction, 0);
+        if (target !== undefined) targets.add(target);
+        break;
+      }
+      case "BranchByLeader": {
+        const target = integerOperand(instruction, 1);
+        if (target !== undefined) targets.add(target);
+        break;
+      }
+      case "Branch":
+      case "BranchByEntityActive": {
+        const target = integerOperand(instruction, 2);
+        if (target !== undefined) targets.add(target);
+        break;
+      }
+      case "BranchByPlayerDirection": {
+        for (let slot = 0; slot < 4; slot += 1) {
+          const target = integerOperand(instruction, slot);
+          if (target !== undefined && target !== 0) targets.add(target);
+        }
+        break;
+      }
+    }
+  }
+  return targets;
 }
