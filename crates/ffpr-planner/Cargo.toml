@@ -1,0 +1,18 @@
+[package]
+name = "ffpr-planner"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+ffpr-data = { path = "../ffpr-data" }
+ffpr-io = { path = "../ffpr-io" }
+ffpr-skills = { path = "../ffpr-skills" }
+ffpr-runner = { path = "../ffpr-runner" }
+indexmap.workspace = true
+regex.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true

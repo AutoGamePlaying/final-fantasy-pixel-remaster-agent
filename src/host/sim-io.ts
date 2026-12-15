@@ -28,6 +28,8 @@ export interface OpenSimGameOptions {
   readonly encounters?: number | null;
   /** Fake-clock cost of one walked cell; omitted uses 20 like the command line. */
   readonly millisecondsPerCell?: number;
+  /** Seed shared by encounter and story random picks; omitted uses the sim default 1. */
+  readonly seed?: number;
   readonly env?: NodeJS.ProcessEnv;
 }
 
@@ -63,6 +65,7 @@ export async function openSimGame(options: OpenSimGameOptions): Promise<OpenSimG
     ...(options.encounters === null || options.encounters === undefined
       ? {}
       : { encounterEverySteps: options.encounters }),
+    ...(options.seed === undefined ? {} : { seed: options.seed }),
     ...(options.graph === null ? {} : { graph: options.graph }),
   });
   return { io, state, repository };

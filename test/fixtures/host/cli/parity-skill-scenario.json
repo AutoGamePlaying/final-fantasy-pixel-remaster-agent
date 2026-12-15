@@ -1,0 +1,15 @@
+{
+  "game": "ff5",
+  "start": "new",
+  "sim": {
+    "millisecondsPerCell": 20,
+    "encounters": 0,
+    "seed": 1,
+    "flagGraph": false
+  },
+  "calls": [
+    { "skill": "readPosition", "args": {} },
+    { "skill": "navigate", "args": { "goal": [0, 0] } },
+    { "skill": "chooseOption", "args": { "option": 0 } }
+  ]
+}

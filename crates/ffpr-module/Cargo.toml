@@ -1,0 +1,26 @@
+[package]
+name = "ffpr-module"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+agp-core = { path = "../../../agp/crates/agp-core" }
+agp-game = { path = "../../../agp/crates/agp-game" }
+anyhow.workspace = true
+async-trait.workspace = true
+ffpr-data = { path = "../ffpr-data" }
+ffpr-io = { path = "../ffpr-io" }
+ffpr-planner = { path = "../ffpr-planner" }
+ffpr-runner = { path = "../ffpr-runner" }
+ffpr-skills = { path = "../ffpr-skills" }
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+time.workspace = true
+tokio = { workspace = true, features = ["io-std", "signal"] }
+tokio-util.workspace = true
+
+[[bin]]
+name = "ffpr-module"
+path = "src/main.rs"

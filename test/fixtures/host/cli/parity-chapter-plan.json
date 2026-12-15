@@ -1,0 +1,51 @@
+{
+  "version": 2,
+  "chapter": 1,
+  "goal": "预跑测试章",
+  "endEvent": {
+    "kind": "event",
+    "mapId": 501,
+    "file": "ev_gate.json",
+    "entityId": 15
+  },
+  "segments": [
+    {
+      "version": 2,
+      "index": 0,
+      "section": "预跑",
+      "goal": "走到预跑剧情",
+      "prep": {
+        "jobs": [],
+        "equip": "optimize",
+        "buy": [],
+        "rows": []
+      },
+      "stations": [
+        {
+          "index": 0,
+          "target": {
+            "kind": "event",
+            "mapId": 501,
+            "file": "ev_gate.json",
+            "entityId": 15
+          },
+          "do": "story"
+        }
+      ],
+      "battle": [],
+      "bosses": [],
+      "turnBack": []
+    }
+  ],
+  "growth": [],
+  "fallback": {
+    "retries": 1,
+    "bossLost": {
+      "levels": 1,
+      "where": null,
+      "tries": 1
+    },
+    "skipOptional": true,
+    "healBelowPct": 30
+  }
+}
