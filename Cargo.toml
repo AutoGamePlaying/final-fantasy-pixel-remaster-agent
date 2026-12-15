@@ -1,0 +1,31 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/ffpr-data",
+    "crates/ffpr-io",
+    "crates/ffpr-skills",
+    "crates/ffpr-runner",
+    "crates/ffpr-planner",
+    "crates/ffpr-module",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+
+[workspace.dependencies]
+anyhow = "1"
+async-trait = "0.1"
+futures-util = "0.3"
+indexmap = { version = "2", features = ["serde"] }
+regex = "1"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+serde = { version = "1", features = ["derive", "rc"] }
+serde_json = { version = "1", features = ["float_roundtrip", "preserve_order", "raw_value"] }
+sha2 = "0.10"
+thiserror = "2"
+time = { version = "0.3", features = ["serde", "formatting", "parsing"] }
+tokio = { version = "1", features = ["macros", "rt", "rt-multi-thread", "time", "fs", "io-util", "sync"] }
+tokio-tungstenite = { version = "0.30", features = ["rustls-tls-webpki-roots"] }
+tokio-util = "0.7"

@@ -1,0 +1,139 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - "**"
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # The Rust crates depend on agp through ../agp path dependencies, so agp is checked out next to
+  # this repository at a pinned commit. Bump AGP_REF together with any agp API change.
+  AGP_REPOSITORY: AutoGamePlaying/agp
+  AGP_REF: b984e1b27a08e41d31b483b2f430e2d5dbb3af00
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  rust-check:
+    name: Rust check (ubuntu-latest)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: final-fantasy-pixel-remaster-agent
+          persist-credentials: false
+
+      - name: Checkout agp
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ env.AGP_REPOSITORY }}
+          ref: ${{ env.AGP_REF }}
+          path: agp
+          persist-credentials: false
+
+      - name: Install Rust toolchain
+        shell: bash
+        run: |
+          rustup toolchain install stable --profile minimal --component clippy,rustfmt
+          rustup default stable
+          rustc --version
+
+      - name: Cache cargo
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            final-fantasy-pixel-remaster-agent/target
+          key: ${{ runner.os }}-cargo-check-${{ hashFiles('final-fantasy-pixel-remaster-agent/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-check-
+
+      - name: Run Rust checks
+        shell: bash
+        working-directory: final-fantasy-pixel-remaster-agent
+        run: |
+          if [[ -e .deps ]]; then
+            echo "Error: .deps directory must not exist in CI workspace" >&2
+            exit 1
+          fi
+          bash scripts/check-rust.sh
+
+  windows-package:
+    name: Windows package
+    runs-on: windows-latest
+    steps:
+      - name: Configure Git line endings
+        shell: bash
+        run: git config --global core.autocrlf false
+
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: final-fantasy-pixel-remaster-agent
+          persist-credentials: false
+
+      - name: Checkout agp
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ env.AGP_REPOSITORY }}
+          ref: ${{ env.AGP_REF }}
+          path: agp
+          persist-credentials: false
+
+      - name: Install Rust toolchain
+        shell: bash
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustc --version
+
+      - name: Cache cargo
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            final-fantasy-pixel-remaster-agent/target
+          key: ${{ runner.os }}-cargo-release-${{ hashFiles('final-fantasy-pixel-remaster-agent/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-release-
+
+      - name: Build ffpr-module
+        shell: bash
+        working-directory: final-fantasy-pixel-remaster-agent
+        run: cargo build --release --locked -p ffpr-module
+
+      - name: Smoke test ffpr-module.exe
+        shell: bash
+        working-directory: final-fantasy-pixel-remaster-agent
+        run: |
+          exe=target/release/ffpr-module.exe
+          "$exe" --help
+          "$exe" parity-dump tools ff5 --execute live >"${RUNNER_TEMP}/tools.json"
+          grep -q '"run_chapter_step"' "${RUNNER_TEMP}/tools.json"
+
+      - name: Package
+        shell: bash
+        working-directory: final-fantasy-pixel-remaster-agent
+        run: bash scripts/package-windows.sh target/release/ffpr-module.exe
+
+      - name: Upload Windows package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ffpr-windows-x64
+          path: final-fantasy-pixel-remaster-agent/dist/ffpr-windows-x64/
+          if-no-files-found: error
+          retention-days: 30

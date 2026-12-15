@@ -16,7 +16,7 @@ const BLOCKING = [
 ];
 
 export default defineConfig(
-  { ignores: [".deps/", "build/", "lib/", "node_modules/"] },
+  { ignores: [".deps/", "build/", "lib/", "node_modules/", "target/"] },
   js.configs.recommended,
   tseslint.configs.strictTypeChecked,
   tseslint.configs.stylisticTypeChecked,

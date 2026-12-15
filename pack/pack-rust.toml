@@ -1,0 +1,26 @@
+# AGP game pack definition for the Rust module build (agp/docs/packs.md spec v1).
+# scripts/package-windows.sh installs this file as pack.toml next to bin/ffpr-module.exe;
+# pack.toml (Node module run from a repo checkout) stays until the TypeScript module is removed.
+# [game] is omitted for the same reason as in pack.toml: the pack covers FF1-6.
+
+format = 1
+
+[pack]
+id = "final-fantasy-pixel-remaster-agent"
+name = "FINAL FANTASY Pixel Remaster"
+version = "0.0.0"
+toolset_version = "ffpr-planning-1"
+
+[module]
+command = "${PACK_DIR}/bin/ffpr-module.exe"
+env = { FFPR_DEPS = "${env:FFPR_DEPS}" }
+
+[[requires]]
+kind = "env"
+var = "FFPR_DEPS"
+hint = "设置环境变量 FFPR_DEPS 指向 FFPR 运行数据目录（结构同仓库 .deps/）"
+
+[[requires]]
+kind = "file"
+path = "${PACK_DIR}/bin/ffpr-module.exe"
+hint = "游戏包缺少 bin/ffpr-module.exe：重新解压 Windows 包并运行 install.ps1"

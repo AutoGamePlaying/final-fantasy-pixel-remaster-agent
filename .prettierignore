@@ -1,5 +1,7 @@
 lib/
 build/
+target/
+dist/
 node_modules/
 .deps/
 package-lock.json

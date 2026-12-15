@@ -1,6 +1,7 @@
 node_modules/
 lib/
 build/
+target/
 .deps/
 /CLAUDE.md
 /AGENTS.md
@@ -13,3 +14,4 @@ machine/devbox.pub
 
 # Task sheets for coding agents are kept outside the repository.
 /tasks/
+/dist/
