@@ -5,7 +5,6 @@
 //! `src/host/agp/stepper.ts`, and `src/runner/plan/guide.ts`.
 
 use agp_game::{ToolCategory, ToolDescriptor};
-use ffpr_planner::gate::clarify_preflight_text;
 use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 
@@ -75,7 +74,7 @@ pub struct PlanningToolExecution {
 /// Default cooperative timeout for read_chapter_facts, read_guide and chapter_status.
 pub const DEFAULT_TOOL_TIMEOUT_MS: u64 = 120_000;
 
-/// Default cooperative timeout for submit_chapter_plan (gate + fake-game pre-run + save).
+/// Default cooperative timeout for submit_chapter_plan (structural check + data gate + save).
 pub const DEFAULT_SUBMIT_TIMEOUT_MS: u64 = 300_000;
 
 /// 45 minutes: grinding stations can take a long time in live mode.
@@ -181,7 +180,7 @@ fn submit_description(execute: ExecuteMode) -> String {
         }
     };
     format!(
-        "交一整章的计划。先按 runner/plan 做结构校验，再用游戏数据做关口（引用、可达、旗标、首领、商店和选项），最后在假游戏里预跑整章并核对章目标；有退回就列出问题和站号，不保存；{behavior}\n\n{CHAPTER_PLAN_STRUCTURE_GUIDE}"
+        "交一整章的计划。先按 runner/plan 做结构校验，再用游戏数据做关口（引用、可达、旗标、首领、商店和选项）；有退回就列出问题和站号，不保存；{behavior}\n\n{CHAPTER_PLAN_STRUCTURE_GUIDE}"
     )
 }
 
@@ -410,14 +409,8 @@ pub async fn execute_planning_tool(
             };
             let outcome = service.submit(plan_val, cancel).await?;
             let chapter = extract_chapter_number(plan_val, &outcome.text);
-            let text = if outcome.text.starts_with("章计划被退回：假游戏预跑没通过")
-            {
-                clarify_preflight_text(&outcome.text)
-            } else {
-                outcome.text
-            };
             Ok(PlanningToolExecution {
-                text,
+                text: outcome.text,
                 submission: Some(SubmitAttempt {
                     accepted: outcome.accepted,
                     chapter,
@@ -434,18 +427,12 @@ pub async fn execute_planning_tool(
 #[cfg(test)]
 mod tests {
     use std::fs;
-    use std::future::Future;
     use std::path::{Path, PathBuf};
-    use std::pin::Pin;
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::sync::{Arc, Mutex, PoisonError};
 
     use async_trait::async_trait;
     use ffpr_data::shared::Env;
-    use ffpr_planner::gate::{
-        ChapterPreflight, PreflightGoalResult, PreflightGoalStatus, PreflightRequest,
-        PreflightResult, PreflightSignal,
-    };
     use ffpr_runner::{
         BossReference, ChapterBossLostFallback, ChapterFallback, ChapterPlan, ChestReference,
         EventReference, ExitReference, GrindUntil, HiddenItemReference, MapReference, NpcReference,
@@ -459,8 +446,7 @@ mod tests {
     use crate::cli::ExecuteMode;
     use crate::gate::{ChapterGate, ChapterOwner};
     use crate::planning::{
-        GuideSectionArg, HostPreflightFactory, PlanningBackend, PlanningService,
-        PlanningServiceOptions, SubmitOutcome,
+        GuideSectionArg, PlanningBackend, PlanningService, PlanningServiceOptions, SubmitOutcome,
     };
 
     use super::{PLANNING_TOOL_NAMES, PlanningToolName, execute_planning_tool, tool_descriptors};
@@ -581,38 +567,6 @@ mod tests {
         }
     }
 
-    struct StubPreflight(PreflightResult);
-
-    impl ChapterPreflight for StubPreflight {
-        fn run<'a>(
-            &'a self,
-            _request: &'a PreflightRequest,
-            _signal: Option<&'a dyn PreflightSignal>,
-        ) -> Pin<Box<dyn Future<Output = Result<PreflightResult, String>> + Send + 'a>> {
-            let result = self.0.clone();
-            Box::pin(async move { Ok(result) })
-        }
-    }
-
-    fn preflight_factory(result: PreflightResult) -> HostPreflightFactory {
-        Arc::new(move |_| Box::new(StubPreflight(result.clone())))
-    }
-
-    fn passed_preflight() -> HostPreflightFactory {
-        preflight_factory(PreflightResult {
-            ok: true,
-            stations: Vec::new(),
-            goal: PreflightGoalResult {
-                status: PreflightGoalStatus::Met,
-                detail: "测试章目标已核对".to_owned(),
-            },
-            problems: Vec::new(),
-            warnings: Vec::new(),
-            timeout: false,
-            duration_ms: 0,
-        })
-    }
-
     #[tokio::test]
     async fn four_planning_tools_have_chinese_descriptions_and_outputs() {
         let temp = TempDir::new("four-tools");
@@ -626,8 +580,6 @@ mod tests {
             facts_limit: None,
             guide_limit: None,
             handoff: None,
-            preflight: Some(passed_preflight()),
-            preflight_timeout_ms: None,
             warn: None,
         });
         let descriptors = tool_descriptors(ExecuteMode::None);
@@ -825,8 +777,6 @@ mod tests {
             facts_limit: None,
             guide_limit: None,
             handoff: None,
-            preflight: None,
-            preflight_timeout_ms: None,
             warn: None,
         });
         let by_title = execute_planning_tool(
@@ -973,66 +923,19 @@ mod tests {
         assert_eq!(documented, accepted);
     }
 
-    #[tokio::test]
-    async fn preflight_fallback_rejection_adds_concrete_reason_and_sim_gap_note() {
-        let temp = TempDir::new("preflight-detail");
-        let detail = "假游戏不支持效果 选项数量不对（0）（脚本 sc_test 第 2 条）";
-        let failed = preflight_factory(PreflightResult {
-            ok: false,
-            stations: Vec::new(),
-            goal: PreflightGoalResult {
-                status: PreflightGoalStatus::Unavailable,
-                detail: "scenarioflags 没有返回 ScenarioFlag1[1]".to_owned(),
-            },
-            problems: vec![
-                format!("第 1 段第 1 站（move map:501）：失败，{detail}"),
-                "第 1 段第 1 站用了兜底「retry」：station-error".to_owned(),
-                "第 1 段第 1 站用了兜底「stop」：station-error".to_owned(),
-                "章目标没有核对通过（unavailable）：scenarioflags 没有返回 ScenarioFlag1[1]"
-                    .to_owned(),
-            ],
-            warnings: Vec::new(),
-            timeout: false,
-            duration_ms: 1,
-        });
-        let planning = PlanningService::new(PlanningServiceOptions {
-            game: "ff5".to_owned(),
-            gate: ChapterGate::new(),
-            execute: ExecuteMode::Sim,
-            env: Some(gate_env()),
-            plan_path: Some(temp.path.join("preflight-detail-plan.json")),
-            progress_path: Some(temp.path.join("preflight-detail-progress.json")),
-            facts_limit: None,
-            guide_limit: None,
-            handoff: None,
-            preflight: Some(failed),
-            preflight_timeout_ms: None,
-            warn: None,
-        });
-        let res = execute_planning_tool(
-            PlanningToolName::SubmitChapterPlan,
-            &json!({ "plan": make_plan(1) }),
-            &planning,
-            &CancellationToken::new(),
-        )
-        .await
-        .expect("submit");
-        assert_eq!(res.text.matches("具体原因：").count(), 2, "{}", res.text);
-        assert!(
-            res.text.contains(&format!("具体原因：{detail}")),
-            "{}",
-            res.text
-        );
-        assert!(
-            res.text.contains("换 do、改 turnBack 或反复重试都不能绕过"),
-            "{}",
-            res.text
-        );
-        assert!(
-            res.text
-                .contains("收尾旗标不可读不是靠新 do 或 turnBack 能解决的"),
-            "{}",
-            res.text
-        );
+    #[test]
+    fn submit_tool_description_does_not_mention_preflight() {
+        for mode in [ExecuteMode::None, ExecuteMode::Sim, ExecuteMode::Live] {
+            let descriptors = tool_descriptors(mode);
+            let submit = descriptors
+                .iter()
+                .find(|tool| tool.name == "submit_chapter_plan")
+                .expect("submit descriptor");
+            assert!(
+                !submit.description.contains("预跑"),
+                "mode={mode:?}: {}",
+                submit.description
+            );
+        }
     }
 }

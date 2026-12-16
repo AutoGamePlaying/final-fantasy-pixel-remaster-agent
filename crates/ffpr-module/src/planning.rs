@@ -2,12 +2,14 @@
 //!
 //! Corresponds to TypeScript `src/host/dsh/planning.ts`: turns the planner's offline loaders into
 //! `read_chapter_facts`, `read_guide`, `submit_chapter_plan`, and `chapter_status`, and maintains
-//! the durable chapter ownership gate. Structural validation (`validate_chapter_plan`), static
-//! data gate (`check_plan_against_data`), and fake-game preflight (`SimChapterPreflight`) must all
-//! pass before a plan is atomically written to `chapter-plan-<game>.json`.
+//! the durable chapter ownership gate. Structural validation (`validate_chapter_plan`) and the
+//! static data gate (`check_plan_against_data`) must pass before a plan is atomically written to
+//! `chapter-plan-<game>.json`.
 //!
-//! Offline progress comes solely from the runner's progress file and saved chapter end snapshots,
-//! never from a game host (task 72).
+//! 12-16: the fake-game preflight gate was removed after user feedback that sim preflight diverged
+//! from live runs and rejected valid plans repeatedly. Offline progress comes solely from the
+//! runner's real progress file (`chapter-progress-<game>.json`), never from stale sim end
+//! snapshots or a live game host (task 72, task 182).
 //!
 //! 11-11: the AI plans once and then leaves; execution never calls a model. The old step-by-step
 //! game tools are not migrated (`docs/migration-plan.md` §5).
@@ -27,9 +29,7 @@ use ffpr_planner::facts::{
     chapter_flag_range, load_chapter_facts,
 };
 use ffpr_planner::gate::{
-    ChapterPreflight, DEFAULT_PREFLIGHT_TIMEOUT_MS, GateOptions, GateProblem, GateSeverity,
-    PreflightRequest, PreflightResult, PreflightSignal, check_plan_against_data,
-    format_gate_problem,
+    GateOptions, GateProblem, GateSeverity, check_plan_against_data, format_gate_problem,
 };
 use ffpr_planner::guide::{load_guide, read_guide_aliases};
 use ffpr_runner::{
@@ -43,10 +43,6 @@ use tokio_util::sync::CancellationToken;
 use crate::chapter_exec::ChapterWarnFn;
 use crate::cli::ExecuteMode;
 use crate::gate::{ChapterGate, ChapterOwner, ChapterOwnerPhase, chapter_busy_text, owner_of};
-use crate::preflight::{
-    LoadPreflightStartOptions, SimChapterPreflight, SimChapterPreflightOptions,
-    latest_chapter_end_number, load_preflight_start,
-};
 
 const STORY_FLAG: &str = "ScenarioFlag1";
 
@@ -81,16 +77,6 @@ pub struct SubmitOutcome {
     pub problems: Option<Vec<String>>,
 }
 
-/// Loaded game data and optional flag graph passed to a host preflight factory.
-pub struct HostPreflightInput {
-    pub data: Arc<GameData>,
-    pub graph: Option<FlagGraph>,
-}
-
-/// Host factory constructing a [`ChapterPreflight`] after the static data gate succeeds.
-pub type HostPreflightFactory =
-    Arc<dyn Fn(HostPreflightInput) -> Box<dyn ChapterPreflight> + Send + Sync>;
-
 /// Optional post-save execution handoff hook (kept for unit-test parity with `dsh/planning.ts`;
 /// AGP itself runs `run_chapter_step` in a separate framework execution phase).
 pub type ChapterHandoffFn = Arc<
@@ -117,11 +103,6 @@ pub struct PlanningServiceOptions {
     pub guide_limit: Option<usize>,
     /// Optional handoff callback (used by unit tests; `None` in AGP production mode).
     pub handoff: Option<ChapterHandoffFn>,
-    /// Fake-game pre-run assembled by host. Without it a submission is refused, never silently
-    /// saved after only the static gate.
-    pub preflight: Option<HostPreflightFactory>,
-    /// Wall-clock cap for the whole pre-run; defaults to [`DEFAULT_PREFLIGHT_TIMEOUT_MS`].
-    pub preflight_timeout_ms: Option<i64>,
     /// Warnings that must not end a turn, for example a corrupt progress file on refresh.
     pub warn: Option<ChapterWarnFn>,
 }
@@ -251,14 +232,14 @@ fn truncate(text: &str, limit: usize) -> String {
     format!("{prefix}{suffix}")
 }
 
-struct StationCounts {
-    total: usize,
-    done: usize,
-    skipped: usize,
-    current: Option<i64>,
+pub struct StationCounts {
+    pub total: usize,
+    pub done: usize,
+    pub skipped: usize,
+    pub current: Option<i64>,
 }
 
-fn station_counts(progress: &ChapterProgress) -> StationCounts {
+pub fn station_counts(progress: &ChapterProgress) -> StationCounts {
     let mut total = 0;
     let mut done = 0;
     let mut skipped = 0;
@@ -282,7 +263,7 @@ fn station_counts(progress: &ChapterProgress) -> StationCounts {
     }
 }
 
-fn plan_station_count(plan: &ChapterPlan) -> usize {
+pub fn plan_station_count(plan: &ChapterPlan) -> usize {
     plan.segments
         .iter()
         .map(|segment| segment.stations.len())
@@ -299,7 +280,7 @@ fn done_line(progress: &ChapterProgress) -> String {
     format!("{}/{} 站完成{skipped}", counts.done, counts.total)
 }
 
-fn status_text(
+pub fn status_text(
     plan: Option<&ChapterPlan>,
     progress: Option<&ChapterProgress>,
     plan_problem: Option<&str>,
@@ -406,27 +387,6 @@ pub fn next_chapter_number(
     chapter_by_number(next).map(|range| range.chapter)
 }
 
-struct TokenPreflightSignal<'a>(&'a CancellationToken);
-
-impl PreflightSignal for TokenPreflightSignal<'_> {
-    fn is_cancelled(&self) -> bool {
-        self.0.is_cancelled()
-    }
-}
-
-/// Builds the default [`SimChapterPreflight`] factory for `(game, env)`.
-pub fn default_sim_preflight_factory(game: String, env: Env) -> HostPreflightFactory {
-    Arc::new(move |input: HostPreflightInput| {
-        Box::new(SimChapterPreflight::new(SimChapterPreflightOptions {
-            game: game.clone(),
-            data: input.data,
-            graph: input.graph,
-            env: Some(env.clone()),
-            now: None,
-        }))
-    })
-}
-
 /// Offline planning service implementing the four planning tools and chapter ownership tracking.
 pub struct PlanningService {
     game: String,
@@ -438,8 +398,6 @@ pub struct PlanningService {
     facts_limit: usize,
     guide_limit: usize,
     handoff: Option<ChapterHandoffFn>,
-    preflight: Option<HostPreflightFactory>,
-    preflight_timeout_ms: i64,
     warn: Option<ChapterWarnFn>,
 }
 
@@ -463,10 +421,6 @@ impl PlanningService {
             facts_limit: options.facts_limit.unwrap_or(DEFAULT_FACTS_LIMIT),
             guide_limit: options.guide_limit.unwrap_or(DEFAULT_GUIDE_LIMIT),
             handoff: options.handoff,
-            preflight: options.preflight,
-            preflight_timeout_ms: options
-                .preflight_timeout_ms
-                .unwrap_or(DEFAULT_PREFLIGHT_TIMEOUT_MS),
             warn: options.warn,
         }
     }
@@ -486,21 +440,20 @@ impl PlanningService {
         self.gate.current()
     }
 
-    /// The chapter to plan now, or `None` after chapter 23 is done. Both the progress file and the
-    /// pre-run's end snapshots are local files, so this works with no game host connected.
+    /// The chapter to plan now, or `None` after chapter 23 is done.
+    ///
+    /// 12-16 (task 182): only reads the real execution progress file
+    /// (`chapter-progress-<game>.json`) and never `chapter-<n>-end-<game>.json` snapshots written
+    /// by sim preflight. Old preflight snapshots left on the game machine otherwise caused
+    /// planning to jump ahead to chapters never actually played live.
     pub async fn current_chapter_number(
         &self,
         cancel: &CancellationToken,
     ) -> anyhow::Result<Option<i64>> {
-        let (progress, end_chapter) = tokio::try_join!(
-            async {
-                read_chapter_progress(&self.game, Some(&self.progress_path), cancel)
-                    .await
-                    .map_err(|error| anyhow!(error.to_string()))
-            },
-            latest_chapter_end_number(&self.game, &self.env, Some(cancel)),
-        )?;
-        Ok(next_chapter_number(progress.as_ref(), end_chapter))
+        let progress = read_chapter_progress(&self.game, Some(&self.progress_path), cancel)
+            .await
+            .map_err(|error| anyhow!(error.to_string()))?;
+        Ok(next_chapter_number(progress.as_ref(), None))
     }
 
     /// `read_chapter_facts`: the current chapter's sheet, or a requested one.
@@ -590,7 +543,10 @@ impl PlanningService {
         }
     }
 
-    /// `submit_chapter_plan`: structural check, data gate, fake-game pre-run, save, handoff.
+    /// `submit_chapter_plan`: structural check, static data gate, save, handoff.
+    ///
+    /// 12-16 (task 182): fake-game preflight is no longer run here; plans passing structural
+    /// validation and `check_plan_against_data` are saved directly for the executor.
     pub async fn submit(
         &self,
         value: &Value,
@@ -718,82 +674,7 @@ impl PlanningService {
             });
         }
 
-        let Some(factory) = &self.preflight else {
-            return Ok(SubmitOutcome {
-                text: "没有配置假游戏预跑，计划没有保存。".to_owned(),
-                accepted: false,
-                problems: None,
-            });
-        };
-
-        let start = match load_preflight_start(LoadPreflightStartOptions {
-            game: self.game.clone(),
-            chapter: plan.chapter,
-            data: Arc::clone(&data),
-            env: Some(self.env.clone()),
-            signal: Some(cancel.clone()),
-        })
-        .await
-        {
-            Ok(start) => start,
-            Err(error) => {
-                if cancel.is_cancelled() {
-                    bail!("操作已取消");
-                }
-                return Ok(SubmitOutcome {
-                    text: format!("章计划没有通过假游戏预跑，计划没有保存：{error}"),
-                    accepted: false,
-                    problems: None,
-                });
-            }
-        };
-
-        let preflight_runner = factory(HostPreflightInput {
-            data: Arc::clone(&data),
-            graph: Some(graph),
-        });
-        let request = PreflightRequest {
-            plan: plan.clone(),
-            start,
-            timeout_ms: Some(self.preflight_timeout_ms),
-        };
-        let preflight_signal = TokenPreflightSignal(cancel);
-        let preflight: PreflightResult = match tokio::select! {
-            biased;
-            _ = cancel.cancelled() => Err("操作已取消".to_owned()),
-            res = preflight_runner.run(&request, Some(&preflight_signal)) => res,
-        } {
-            Ok(res) => res,
-            Err(error) => {
-                if cancel.is_cancelled() {
-                    bail!("操作已取消");
-                }
-                return Ok(SubmitOutcome {
-                    text: format!("章计划没有通过假游戏预跑，计划没有保存：{error}"),
-                    accepted: false,
-                    problems: None,
-                });
-            }
-        };
-
-        let mut all_warnings = static_warnings;
-        all_warnings.extend(preflight.warnings);
-        let warning_text = warning_section(&all_warnings);
-        if !preflight.ok {
-            let lines = preflight
-                .problems
-                .iter()
-                .map(|problem| format!("- {problem}"))
-                .collect::<Vec<_>>()
-                .join("\n");
-            return Ok(SubmitOutcome {
-                text: format!(
-                    "章计划被退回：假游戏预跑没通过，按下面的问题改好再交：\n{lines}{warning_text}"
-                ),
-                accepted: false,
-                problems: Some(preflight.problems),
-            });
-        }
+        let warning_text = warning_section(&static_warnings);
 
         let save_result: Result<(), String> = async {
             let mut store = ChapterPlanStore::load(&self.game, Some(&self.plan_path), cancel)
@@ -952,24 +833,18 @@ impl PlanningBackend for PlanningService {
 #[cfg(test)]
 mod tests {
     use std::fs;
-    use std::future::Future;
     use std::path::{Path, PathBuf};
-    use std::pin::Pin;
     use std::sync::Arc;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     use ffpr_data::FlagState;
     use ffpr_data::shared::Env;
     use ffpr_planner::facts::{ChapterFacts, ChapterFlagRange};
-    use ffpr_planner::gate::{
-        ChapterPreflight, PreflightGoalResult, PreflightGoalStatus, PreflightRequest,
-        PreflightResult, PreflightSignal,
-    };
     use ffpr_runner::{
-        ChapterBossLostFallback, ChapterFallback, ChapterPlan, ChestReference, EventReference,
-        MapReference, PlanEquipMode, PlanPrep, PlanStation, PlanStationAction,
-        ProgressStartOptions, SegmentPlan, StationTarget, block_chapter, finish_chapter,
-        new_chapter_progress, write_chapter_progress,
+        BossReference, ChapterBossLostFallback, ChapterFallback, ChapterPlan, ChapterSkipped,
+        ChestReference, EventReference, MapReference, PlanEquipMode, PlanPrep, PlanStation,
+        PlanStationAction, ProgressStartOptions, SegmentPlan, StationTarget, block_chapter,
+        finish_chapter, new_chapter_progress, write_chapter_progress,
     };
     use tokio_util::sync::CancellationToken;
 
@@ -977,8 +852,8 @@ mod tests {
     use crate::gate::{ChapterGate, ChapterOwner, ChapterOwnerPhase, check_chapter_tool_guard};
 
     use super::{
-        GuideSectionArg, HostPreflightFactory, PlanningService, PlanningServiceOptions,
-        chapter_start_flags, next_chapter_number,
+        GuideSectionArg, PlanningService, PlanningServiceOptions, chapter_start_flags,
+        next_chapter_number,
     };
 
     fn repo_root() -> PathBuf {
@@ -1097,51 +972,7 @@ mod tests {
         }
     }
 
-    struct StubPreflight {
-        result: PreflightResult,
-        calls: Option<Arc<AtomicUsize>>,
-    }
-
-    impl ChapterPreflight for StubPreflight {
-        fn run<'a>(
-            &'a self,
-            _request: &'a PreflightRequest,
-            _signal: Option<&'a dyn PreflightSignal>,
-        ) -> Pin<Box<dyn Future<Output = Result<PreflightResult, String>> + Send + 'a>> {
-            if let Some(calls) = &self.calls {
-                calls.fetch_add(1, Ordering::SeqCst);
-            }
-            let result = self.result.clone();
-            Box::pin(async move { Ok(result) })
-        }
-    }
-
-    fn passed_preflight_factory() -> HostPreflightFactory {
-        Arc::new(|_| {
-            Box::new(StubPreflight {
-                result: PreflightResult {
-                    ok: true,
-                    stations: Vec::new(),
-                    goal: PreflightGoalResult {
-                        status: PreflightGoalStatus::Met,
-                        detail: "测试章目标已核对".to_owned(),
-                    },
-                    problems: Vec::new(),
-                    warnings: Vec::new(),
-                    timeout: false,
-                    duration_ms: 0,
-                },
-                calls: None,
-            })
-        })
-    }
-
-    fn service_with(
-        temp: &TempDir,
-        name: &str,
-        gate: ChapterGate,
-        preflight: HostPreflightFactory,
-    ) -> PlanningService {
+    fn service_with(temp: &TempDir, name: &str, gate: ChapterGate) -> PlanningService {
         PlanningService::new(PlanningServiceOptions {
             game: "ff5".to_owned(),
             gate,
@@ -1152,8 +983,6 @@ mod tests {
             facts_limit: None,
             guide_limit: None,
             handoff: None,
-            preflight: Some(preflight),
-            preflight_timeout_ms: None,
             warn: None,
         })
     }
@@ -1172,8 +1001,6 @@ mod tests {
             facts_limit: None,
             guide_limit: None,
             handoff: None,
-            preflight: None,
-            preflight_timeout_ms: None,
             warn: None,
         });
         let cancel = CancellationToken::new();
@@ -1212,12 +1039,7 @@ mod tests {
     #[tokio::test]
     async fn read_chapter_facts_returns_chapter_sheet_with_reference_keys() {
         let temp = TempDir::new("facts");
-        let planning = service_with(
-            &temp,
-            "facts",
-            ChapterGate::new(),
-            passed_preflight_factory(),
-        );
+        let planning = service_with(&temp, "facts", ChapterGate::new());
         let text = planning
             .facts(Some(1), &CancellationToken::new())
             .await
@@ -1260,12 +1082,7 @@ mod tests {
     #[tokio::test]
     async fn rejected_submission_lists_problems_and_candidates_without_saving() {
         let temp = TempDir::new("rejected");
-        let planning = service_with(
-            &temp,
-            "rejected",
-            ChapterGate::new(),
-            passed_preflight_factory(),
-        );
+        let planning = service_with(&temp, "rejected", ChapterGate::new());
         let mut broken = make_plan(1);
         broken.segments[0].stations = vec![PlanStation {
             index: 0,
@@ -1299,12 +1116,7 @@ mod tests {
     #[tokio::test]
     async fn accepted_submission_saves_atomically_sets_waiting_and_blocks_other_tools() {
         let temp = TempDir::new("accepted");
-        let planning = service_with(
-            &temp,
-            "accepted",
-            ChapterGate::new(),
-            passed_preflight_factory(),
-        );
+        let planning = service_with(&temp, "accepted", ChapterGate::new());
         let cancel = CancellationToken::new();
         let value = serde_json::to_value(make_plan(1)).expect("serialize plan");
         let outcome = planning.submit(&value, &cancel).await.expect("submit");
@@ -1355,8 +1167,6 @@ mod tests {
                 handoff_counter.fetch_add(1, Ordering::SeqCst);
                 Box::pin(async { Ok(()) })
             })),
-            preflight: Some(passed_preflight_factory()),
-            preflight_timeout_ms: None,
             warn: None,
         });
         let cancel = CancellationToken::new();
@@ -1391,104 +1201,134 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn preflight_warnings_do_not_block_submission() {
-        let temp = TempDir::new("preflight-warned");
-        let warned: HostPreflightFactory = Arc::new(|_| {
-            Box::new(StubPreflight {
-                result: PreflightResult {
-                    ok: true,
-                    stations: Vec::new(),
-                    goal: PreflightGoalResult {
-                        status: PreflightGoalStatus::Met,
-                        detail: "测试章目标已核对".to_owned(),
-                    },
-                    problems: Vec::new(),
-                    warnings: vec!["预跑提醒：刷怪点这次没有遇到怪".to_owned()],
-                    timeout: false,
-                    duration_ms: 1,
-                },
-                calls: None,
-            })
-        });
-        let planning = service_with(&temp, "preflight-warned", ChapterGate::new(), warned);
-        let value = serde_json::to_value(make_plan(1)).expect("serialize plan");
+    async fn static_gate_warnings_do_not_block_submission_and_are_appended() {
+        let temp = TempDir::new("gate-warned");
+        let planning = service_with(&temp, "gate-warned", ChapterGate::new());
+        let mut plan = make_plan(1);
+        plan.skipped = Some(vec![ChapterSkipped::Boss {
+            target: BossReference {
+                group_id: 901,
+                name: Some("测试首领".to_owned()),
+            },
+            why: "测试跳过首领触发静态提醒".to_owned(),
+        }]);
+        let value = serde_json::to_value(&plan).expect("serialize plan");
         let outcome = planning
             .submit(&value, &CancellationToken::new())
             .await
             .expect("submit");
         assert!(outcome.accepted, "{}", outcome.text);
-        assert!(outcome.text.contains("预跑提醒"), "{}", outcome.text);
-        assert!(temp.path.join("preflight-warned-plan.json").exists());
+        assert!(
+            outcome.text.contains("提醒（不影响提交）"),
+            "{}",
+            outcome.text
+        );
+        assert!(temp.path.join("gate-warned-plan.json").exists());
     }
 
     #[tokio::test]
-    async fn failed_preflight_rejects_without_saving_or_handoff() {
-        let temp = TempDir::new("preflight-fail");
-        let preflight_calls = Arc::new(AtomicUsize::new(0));
+    async fn submission_saves_after_data_gate_without_requiring_preflight_snapshot() {
+        let temp = TempDir::new("no-preflight");
         let handoff_calls = Arc::new(AtomicUsize::new(0));
-        let pf_counter = Arc::clone(&preflight_calls);
         let ho_counter = Arc::clone(&handoff_calls);
-        let failed: HostPreflightFactory = Arc::new(move |_| {
-            Box::new(StubPreflight {
-                result: PreflightResult {
-                    ok: false,
-                    stations: Vec::new(),
-                    goal: PreflightGoalResult {
-                        status: PreflightGoalStatus::Unmet,
-                        detail: "收尾事件的旗标没置位".to_owned(),
-                    },
-                    problems: vec![
-                        "第 1 段第 3 站（story 事件 501:ev_gate.json#2）：失败，事件没有触发"
-                            .to_owned(),
-                    ],
-                    warnings: vec!["预跑提醒：这条不挡提交".to_owned()],
-                    timeout: false,
-                    duration_ms: 1,
-                },
-                calls: Some(Arc::clone(&pf_counter)),
-            })
-        });
         let planning = PlanningService::new(PlanningServiceOptions {
             game: "ff5".to_owned(),
             gate: ChapterGate::new(),
-            execute: ExecuteMode::Sim,
+            execute: ExecuteMode::Live,
             env: Some(gate_env()),
-            plan_path: Some(temp.path.join("preflight-fail-plan.json")),
-            progress_path: Some(temp.path.join("preflight-fail-progress.json")),
+            plan_path: Some(temp.path.join("no-preflight-plan.json")),
+            progress_path: Some(temp.path.join("no-preflight-progress.json")),
             facts_limit: None,
             guide_limit: None,
             handoff: Some(Arc::new(move |_, _| {
                 ho_counter.fetch_add(1, Ordering::SeqCst);
                 Box::pin(async { Ok(()) })
             })),
-            preflight: Some(failed),
-            preflight_timeout_ms: None,
             warn: None,
         });
-        let value = serde_json::to_value(make_plan(1)).expect("serialize plan");
+        // Chapter 2 has no `chapter-1-end-ff5.json` snapshot in the fixture; previously preflight
+        // rejected it before saving. After 12-16, passing the static data gate saves directly.
+        let value = serde_json::to_value(make_plan(2)).expect("serialize plan");
         let outcome = planning
             .submit(&value, &CancellationToken::new())
             .await
             .expect("submit");
-        assert!(!outcome.accepted);
+        assert!(outcome.accepted, "{}", outcome.text);
         assert!(
-            outcome.text.contains("假游戏预跑没通过"),
+            outcome.text.contains("已提交，执行器将接手第 2 章"),
             "{}",
             outcome.text
         );
-        assert!(outcome.text.contains("第 1 段第 3 站"), "{}", outcome.text);
-        assert!(outcome.text.contains("预跑提醒"), "{}", outcome.text);
-        assert!(!temp.path.join("preflight-fail-plan.json").exists());
-        assert_eq!(preflight_calls.load(Ordering::SeqCst), 1);
-        assert_eq!(handoff_calls.load(Ordering::SeqCst), 0);
-        assert_eq!(planning.owner(), None);
+        assert!(temp.path.join("no-preflight-plan.json").exists());
+        assert_eq!(handoff_calls.load(Ordering::SeqCst), 1);
+        assert_eq!(
+            planning.owner(),
+            Some(ChapterOwner {
+                chapter: 2,
+                phase: ChapterOwnerPhase::Waiting,
+            })
+        );
+    }
+
+    #[tokio::test]
+    async fn current_chapter_number_ignores_stale_chapter_end_snapshots() {
+        let temp = TempDir::new("ignore-end-snapshot");
+        let run_dir = temp.path.join("run");
+        fs::create_dir_all(&run_dir).expect("create run dir");
+        // Stale snapshot left behind by an earlier sim preflight run.
+        fs::write(
+            run_dir.join("chapter-3-end-ff5.json"),
+            r#"{"version":1,"game":"ff5","chapter":3,"state":{}}"#,
+        )
+        .expect("write stale chapter-3-end-ff5.json");
+        let progress_path = run_dir.join("chapter-progress-ff5.json");
+        let env = Env::from_pairs([("FFPR_DEPS", temp.path.to_string_lossy().into_owned())]);
+        let planning = PlanningService::new(PlanningServiceOptions {
+            game: "ff5".to_owned(),
+            gate: ChapterGate::new(),
+            execute: ExecuteMode::Live,
+            env: Some(env),
+            plan_path: Some(run_dir.join("chapter-plan-ff5.json")),
+            progress_path: Some(progress_path.clone()),
+            facts_limit: None,
+            guide_limit: None,
+            handoff: None,
+            warn: None,
+        });
+        let cancel = CancellationToken::new();
+
+        // No real progress file yet -> chapter 1, NOT chapter 4.
+        assert_eq!(
+            planning
+                .current_chapter_number(&cancel)
+                .await
+                .expect("current chapter without progress"),
+            Some(1)
+        );
+
+        // Real progress at chapter 2 (running) -> chapter 2, NOT chapter 4.
+        let ch2_plan = make_plan(2);
+        let ch2_running = new_chapter_progress(
+            &ch2_plan,
+            &ProgressStartOptions::new("ff5", "2026-12-16T00:00:00.000Z"),
+        );
+        write_chapter_progress("ff5", &ch2_running, Some(&progress_path), &cancel)
+            .await
+            .expect("write ch2 progress");
+        assert_eq!(
+            planning
+                .current_chapter_number(&cancel)
+                .await
+                .expect("current chapter with ch2 progress"),
+            Some(2)
+        );
     }
 
     #[tokio::test]
     async fn running_and_blocked_refuse_other_tools_and_done_releases_guard() {
         let temp = TempDir::new("progress");
         let gate = ChapterGate::new();
-        let planning = service_with(&temp, "progress", gate, passed_preflight_factory());
+        let planning = service_with(&temp, "progress", gate);
         let cancel = CancellationToken::new();
         let plan = make_plan(1);
         let value = serde_json::to_value(&plan).expect("serialize plan");

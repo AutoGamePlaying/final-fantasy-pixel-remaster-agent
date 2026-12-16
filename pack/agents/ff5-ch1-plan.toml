@@ -7,7 +7,7 @@ chapter = "1"
 
 [agent]
 name = "FF5 第 1 章规划"
-description = "为 FF5 第 1 章编写整章计划并在假游戏预跑，只读事实和攻略，不操作游戏"
+description = "为 FF5 第 1 章编写整章计划，过结构校验和游戏数据关口后交执行器在真游戏里执行；规划时只读事实和攻略，不操作游戏"
 system_prompt_file = "prompts/ff5-ch1-plan-system.md"
 task_file = "prompts/ff5-ch1-plan-task.md"
 # Full-chapter planning uses highest reasoning effort (11-11 decision).
