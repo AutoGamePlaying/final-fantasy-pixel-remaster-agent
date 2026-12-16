@@ -16,9 +16,10 @@ concurrency:
 
 env:
   # The Rust crates depend on agp through ../agp path dependencies, so agp is checked out next to
-  # this repository at a pinned commit. Bump AGP_REF together with any agp API change.
+  # this repository. Both repositories move together, so CI follows agp main; third-party crates
+  # stay pinned by this repository's Cargo.lock.
   AGP_REPOSITORY: AutoGamePlaying/agp
-  AGP_REF: b984e1b27a08e41d31b483b2f430e2d5dbb3af00
+  AGP_REF: main
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: "0"
 
@@ -71,7 +72,7 @@ jobs:
           bash scripts/check-rust.sh
 
   windows-package:
-    name: Windows package
+    name: Windows exe
     runs-on: windows-latest
     steps:
       - name: Configure Git line endings
@@ -111,29 +112,41 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-cargo-release-
 
-      - name: Build ffpr-module
+      - name: Build ffpr-agent
         shell: bash
         working-directory: final-fantasy-pixel-remaster-agent
-        run: cargo build --release --locked -p ffpr-module
+        run: cargo build --release --locked -p ffpr-agent
 
-      - name: Smoke test ffpr-module.exe
+      # The double-click path without a model: the exe starts itself as the game module,
+      # initializes it and lists the tools.
+      - name: Smoke test ffpr-agent.exe
         shell: bash
         working-directory: final-fantasy-pixel-remaster-agent
         run: |
-          exe=target/release/ffpr-module.exe
-          "$exe" --help
-          "$exe" parity-dump tools ff5 --execute live >"${RUNNER_TEMP}/tools.json"
-          grep -q '"run_chapter_step"' "${RUNNER_TEMP}/tools.json"
+          exe=target/release/ffpr-agent.exe
+          export AGP_HOME="${RUNNER_TEMP}/agp-home"
+          export FFPR_DEPS="${RUNNER_TEMP}/ffpr-deps"
+          mkdir -p "$AGP_HOME" "$FFPR_DEPS"
+          "$exe" module ff5 --help
+          out="${RUNNER_TEMP}/out.txt"
+          err="${RUNNER_TEMP}/err.txt"
+          set +e
+          "$exe" --dry-run --game ff5 </dev/null > "$out" 2> "$err"
+          status=$?
+          set -e
+          if [[ $status -ne 0 ]] || ! grep -q 'submit_chapter_plan' "$out"; then
+            echo "dry-run failed (exit $status)" >&2
+            echo "--- stdout ---" >&2
+            cat "$out" >&2
+            echo "--- stderr ---" >&2
+            cat "$err" >&2
+            exit 1
+          fi
 
-      - name: Package
-        shell: bash
-        working-directory: final-fantasy-pixel-remaster-agent
-        run: bash scripts/package-windows.sh target/release/ffpr-module.exe
-
-      - name: Upload Windows package
+      - name: Upload ffpr-agent.exe
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ffpr-windows-x64
-          path: final-fantasy-pixel-remaster-agent/dist/ffpr-windows-x64/
+          name: ffpr-agent-windows-x64
+          path: final-fantasy-pixel-remaster-agent/target/release/ffpr-agent.exe
           if-no-files-found: error
           retention-days: 30

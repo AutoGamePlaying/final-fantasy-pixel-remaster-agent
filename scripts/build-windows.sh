@@ -13,8 +13,10 @@ if [[ -z "${RUSTUP_TOOLCHAIN:-}" ]] && command -v rustup >/dev/null 2>&1; then
   fi
 fi
 
-cargo xwin build --target x86_64-pc-windows-msvc --release -p ffpr-module
+cargo xwin build --target x86_64-pc-windows-msvc --release -p ffpr-module -p ffpr-agent
 
-EXE_PATH="target/x86_64-pc-windows-msvc/release/ffpr-module.exe"
-echo "Generated: $EXE_PATH"
-file "$EXE_PATH"
+for bin in ffpr-module.exe ffpr-agent.exe; do
+  EXE_PATH="target/x86_64-pc-windows-msvc/release/$bin"
+  echo "Generated: $EXE_PATH"
+  file "$EXE_PATH"
+done

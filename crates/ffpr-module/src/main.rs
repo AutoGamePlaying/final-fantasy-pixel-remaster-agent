@@ -5,7 +5,6 @@ use std::io::{self, BufWriter, Write as _};
 use std::process::ExitCode;
 use std::sync::Arc;
 
-use agp_game::serve;
 use anyhow::Context;
 use ffpr_data::shared::Env;
 use ffpr_module::chapter_run::run_chapter_run;
@@ -22,48 +21,14 @@ use ffpr_module::parity_plan_gate_data::parity_dump_plan_gate_data;
 use ffpr_module::parity_script_summaries::write_parity_script_summaries;
 use ffpr_module::parity_sim_replay::parity_dump_sim_replay;
 use ffpr_module::parity_skill_run::parity_dump_skill_run;
-use ffpr_module::{FfprModule, FfprModuleOptions, parity_dump_tools};
+use ffpr_module::{parity_dump_tools, run_on_large_stack, run_serve, wait_for_shutdown_signal};
 use ffpr_runner::ChapterRunStatus;
 use tokio_util::sync::CancellationToken;
 
 mod chapter_report;
 
-/// 12-15 R4 agp run: the debug build overflowed the default 2 MiB tokio thread stack while the
-/// pre-run drove a whole chapter on a blocking-pool thread (deeply nested async state machines;
-/// the same plan passed on the 8 MiB main thread). Worker and blocking-pool threads get a larger
-/// stack; it is reserved address space, committed only as it is used.
-const RUNTIME_THREAD_STACK_BYTES: usize = 64 * 1024 * 1024;
-
-/// Windows gives the main thread only 1 MiB of stack (Linux 8 MiB), so the top-level future runs
-/// on its own thread with the same stack size as the runtime threads.
 fn main() -> ExitCode {
-    let spawned = std::thread::Builder::new()
-        .name("ffpr-module".to_owned())
-        .stack_size(RUNTIME_THREAD_STACK_BYTES)
-        .spawn(run_with_runtime);
-    match spawned {
-        // A panic has already been reported by the panic hook.
-        Ok(handle) => handle.join().unwrap_or(ExitCode::FAILURE),
-        Err(error) => {
-            let _ = writeln!(io::stderr(), "[ffpr-module] 启动主线程失败：{error}");
-            ExitCode::FAILURE
-        }
-    }
-}
-
-fn run_with_runtime() -> ExitCode {
-    let runtime = match tokio::runtime::Builder::new_multi_thread()
-        .enable_all()
-        .thread_stack_size(RUNTIME_THREAD_STACK_BYTES)
-        .build()
-    {
-        Ok(runtime) => runtime,
-        Err(error) => {
-            let _ = writeln!(io::stderr(), "[ffpr-module] 启动 tokio 运行时失败：{error}");
-            return ExitCode::FAILURE;
-        }
-    };
-    runtime.block_on(async_main())
+    run_on_large_stack("ffpr-module", async_main)
 }
 
 async fn async_main() -> ExitCode {
@@ -189,89 +154,7 @@ async fn run(args: Vec<String>) -> anyhow::Result<()> {
             write_parity_output(&output)?;
             Ok(())
         }
-        CliCommand::Serve(args) => {
-            let secrets = collect_env_secrets();
-            let log = Arc::new(move |message: &str| {
-                let redacted = redact_secrets(message, &secrets);
-                let _ = writeln!(io::stderr(), "[ffpr-module] {redacted}");
-            });
-            let mut options = FfprModuleOptions::new(args.game, args.execute);
-            options.deps = args.deps;
-            options.from = args.from;
-            options.log = Some(log);
-            let module = FfprModule::with_options(options);
-            let cancel = CancellationToken::new();
-            let signal_cancel = cancel.clone();
-            let signal_task = tokio::spawn(async move {
-                wait_for_shutdown_signal(signal_cancel).await;
-            });
-            let serve_result = serve(
-                module.clone(),
-                tokio::io::stdin(),
-                tokio::io::stdout(),
-                cancel,
-            )
-            .await;
-            signal_task.abort();
-            module.dispose().await;
-            serve_result.context("运行 AGP 游戏模块失败")?;
-            Ok(())
-        }
-    }
-}
-
-fn collect_env_secrets() -> Vec<String> {
-    let mut secrets: Vec<String> = env::vars()
-        .filter(|(key, value)| {
-            !value.is_empty() && {
-                let upper = key.to_ascii_uppercase();
-                upper.contains("KEY")
-                    || upper.contains("TOKEN")
-                    || upper.contains("SECRET")
-                    || upper.contains("PASSWORD")
-            }
-        })
-        .map(|(_, value)| value)
-        .collect();
-    secrets.sort_by_key(|item| std::cmp::Reverse(item.len()));
-    secrets.dedup();
-    secrets
-}
-
-fn redact_secrets(message: &str, secrets: &[String]) -> String {
-    let mut out = message.to_owned();
-    for secret in secrets {
-        if out.contains(secret.as_str()) {
-            out = out.replace(secret.as_str(), "[REDACTED]");
-        }
-    }
-    out
-}
-
-async fn wait_for_shutdown_signal(signal_cancel: CancellationToken) {
-    #[cfg(unix)]
-    {
-        let mut sigterm =
-            tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()).ok();
-        tokio::select! {
-            _ = tokio::signal::ctrl_c() => {
-                signal_cancel.cancel();
-            }
-            _ = async {
-                if let Some(stream) = sigterm.as_mut() {
-                    stream.recv().await;
-                } else {
-                    std::future::pending::<()>().await;
-                }
-            } => {
-                signal_cancel.cancel();
-            }
-        }
-    }
-    #[cfg(not(unix))]
-    {
-        let _ = tokio::signal::ctrl_c().await;
-        signal_cancel.cancel();
+        CliCommand::Serve(args) => run_serve(args).await,
     }
 }
 
@@ -288,30 +171,7 @@ async fn run_chapter_run_subcommand(args: &[String]) -> ExitCode {
     let cancel = CancellationToken::new();
     let signal_cancel = cancel.clone();
     let signal_task = tokio::spawn(async move {
-        #[cfg(unix)]
-        {
-            let mut sigterm =
-                tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()).ok();
-            tokio::select! {
-                _ = tokio::signal::ctrl_c() => {
-                    signal_cancel.cancel();
-                }
-                _ = async {
-                    if let Some(stream) = sigterm.as_mut() {
-                        stream.recv().await;
-                    } else {
-                        std::future::pending::<()>().await;
-                    }
-                } => {
-                    signal_cancel.cancel();
-                }
-            }
-        }
-        #[cfg(not(unix))]
-        {
-            let _ = tokio::signal::ctrl_c().await;
-            signal_cancel.cancel();
-        }
+        wait_for_shutdown_signal(signal_cancel).await;
     });
 
     let say = Arc::new(|line: &str| {

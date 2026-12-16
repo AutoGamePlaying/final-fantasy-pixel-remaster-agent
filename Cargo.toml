@@ -7,6 +7,7 @@ members = [
     "crates/ffpr-runner",
     "crates/ffpr-planner",
     "crates/ffpr-module",
+    "crates/ffpr-agent",
 ]
 
 [workspace.package]
@@ -29,3 +30,4 @@ time = { version = "0.3", features = ["serde", "formatting", "parsing"] }
 tokio = { version = "1", features = ["macros", "rt", "rt-multi-thread", "time", "fs", "io-util", "sync"] }
 tokio-tungstenite = { version = "0.30", features = ["rustls-tls-webpki-roots"] }
 tokio-util = "0.7"
+windows-sys = "0.61"

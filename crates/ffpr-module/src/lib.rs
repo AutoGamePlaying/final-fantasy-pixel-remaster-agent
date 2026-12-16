@@ -10,7 +10,10 @@ pub mod chapter_run;
 pub mod cli;
 pub mod convert_plan;
 pub mod gate;
+pub mod launch;
 pub mod local_exec;
+pub mod memory;
+pub mod panel_data;
 pub mod parity_chapter_facts;
 pub mod parity_chapter_sim;
 pub mod parity_data_gamedata;
@@ -24,6 +27,7 @@ pub mod parity_sim_replay;
 pub mod parity_skill_run;
 pub mod planning;
 pub mod preflight;
+pub mod serve;
 pub mod sim_io;
 pub mod stepper;
 pub mod tools;
@@ -36,6 +40,11 @@ use serde_json::json;
 
 use crate::cli::{ExecuteMode, GameKey};
 pub use agp_module::{FfprModule, FfprModuleOptions};
+pub use serve::{
+    ChapterProgressSnapshot, RUNTIME_THREAD_STACK_BYTES, build_large_stack_runtime,
+    read_chapter_progress_snapshot, run_on_large_stack, run_serve, serve_main,
+    spawn_large_stack_thread, wait_for_shutdown_signal,
+};
 
 /// Formats the `tools/list` payload for `(game, execute)` as canonical parity JSON.
 pub async fn parity_dump_tools(game: GameKey, execute: ExecuteMode) -> anyhow::Result<String> {

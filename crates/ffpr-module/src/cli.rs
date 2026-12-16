@@ -69,6 +69,15 @@ pub enum ExecuteMode {
 }
 
 impl ExecuteMode {
+    /// Canonical lowercase CLI string (`none`, `sim`, or `live`).
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::None => "none",
+            Self::Sim => "sim",
+            Self::Live => "live",
+        }
+    }
+
     /// Validates the `--execute` option, mirroring `assertAgpExecuteMode` in
     /// `src/host/agp/module.ts`.
     pub fn parse(raw: Option<&str>) -> Result<Self, String> {

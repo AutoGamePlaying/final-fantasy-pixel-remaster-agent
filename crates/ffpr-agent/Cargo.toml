@@ -1,0 +1,29 @@
+[package]
+name = "ffpr-agent"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+agp-agent = { path = "../../../agp/crates/agp-agent" }
+agp-arena = { path = "../../../agp/crates/agp-arena" }
+agp-core = { path = "../../../agp/crates/agp-core" }
+agp-game = { path = "../../../agp/crates/agp-game" }
+agp-host = { path = "../../../agp/crates/agp-host" }
+agp-llm = { path = "../../../agp/crates/agp-llm" }
+agp-ui = { path = "../../../agp/crates/agp-ui" }
+anyhow.workspace = true
+async-trait.workspace = true
+ffpr-data = { path = "../ffpr-data" }
+ffpr-io = { path = "../ffpr-io" }
+ffpr-module = { path = "../ffpr-module" }
+ffpr-planner = { path = "../ffpr-planner" }
+ffpr-runner = { path = "../ffpr-runner" }
+ffpr-skills = { path = "../ffpr-skills" }
+serde_json.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+
+[[bin]]
+name = "ffpr-agent"
+path = "src/main.rs"
