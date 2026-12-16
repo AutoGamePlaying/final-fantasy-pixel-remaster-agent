@@ -12,8 +12,9 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use agp_core::GameId;
 use agp_game::{
-    CallContext, Content, GameError, GameModule, ModuleInfo, ResourceDescriptor, ResourcePage,
-    ResourceRange, Result, SessionReport, SessionStart, ToolDescriptor, ToolOutput,
+    CallContext, Content, GameError, GameModule, LaunchReport, ModuleCapabilities, ModuleInfo,
+    ResourceDescriptor, ResourcePage, ResourceRange, Result, SessionReport, SessionStart,
+    ToolDescriptor, ToolOutput,
 };
 use async_trait::async_trait;
 use ffpr_data::shared::Env;
@@ -27,9 +28,8 @@ use crate::chapter_exec::{
 };
 use crate::cli::{ExecuteMode, GameKey, ResumePosition};
 use crate::gate::{ChapterGate, check_chapter_tool_guard};
-use crate::planning::{
-    PlanningBackend, PlanningService, PlanningServiceOptions, default_sim_preflight_factory,
-};
+use crate::launch::{LaunchBackend, LocalLaunchBackend, execute_launch};
+use crate::planning::{PlanningBackend, PlanningService, PlanningServiceOptions};
 use crate::stepper::{
     ChapterStepper, ChapterStepperOptions, ExecutionSessionSummary, RUN_CHAPTER_STEP_TOOL_NAME,
 };
@@ -43,7 +43,6 @@ pub struct FfprModuleOptions {
     pub from: Option<ResumePosition>,
     pub env: Option<Env>,
     pub module_version: Option<String>,
-    pub preflight_timeout_ms: Option<i64>,
     /// Test seam: override the underlying [`PlanningService`].
     pub service: Option<Arc<dyn PlanningBackend>>,
     /// Test seam: share a [`ChapterGate`] with the default [`PlanningService`].
@@ -56,6 +55,8 @@ pub struct FfprModuleOptions {
     pub runtime: Option<ChapterRuntimeFactory>,
     /// Test seam: mode-specific runtime assemblies.
     pub assembly: Option<ChapterRuntimeAssembly>,
+    /// Test seam: override the live game-launch driver used by `GameModule::launch_game`.
+    pub launcher: Option<Arc<dyn LaunchBackend>>,
     pub now: Option<ChapterNowFn>,
     /// Diagnostic sink (written to stderr in the CLI; never receives protocol payloads).
     pub log: Option<ChapterWarnFn>,
@@ -71,13 +72,13 @@ impl FfprModuleOptions {
             from: None,
             env: None,
             module_version: None,
-            preflight_timeout_ms: None,
             service: None,
             gate: None,
             plan_path: None,
             progress_path: None,
             runtime: None,
             assembly: None,
+            launcher: None,
             now: None,
             log: None,
         }
@@ -131,6 +132,25 @@ fn format_session_summary(stats: &SessionSubmissionStats) -> String {
     )
 }
 
+fn format_stale_done_summary(
+    stats: &SessionSubmissionStats,
+    exec: &ExecutionSessionSummary,
+) -> String {
+    let plan_part = if stats.submissions == 0 {
+        "本轮未提交新章计划".to_owned()
+    } else {
+        format!(
+            "本轮没有通过的新章计划（提交 {} 次，退回 {} 次）",
+            stats.submissions, stats.rejections
+        )
+    };
+    let exec_part = match exec.chapter {
+        Some(ch) => format!("第 {ch} 章此前已完成，执行器没有可执行的站"),
+        None => "当前章此前已完成，执行器没有可执行的站".to_owned(),
+    };
+    format!("{plan_part}；{exec_part}")
+}
+
 fn build_session_report(
     stats: &SessionSubmissionStats,
     execution: Option<&ExecutionSessionSummary>,
@@ -150,6 +170,16 @@ fn build_session_report(
         metrics.insert("stations_total".to_owned(), exec.stations_total as f64);
         metrics.insert("segments_done".to_owned(), exec.segments_done as f64);
         metrics.insert("blocked".to_owned(), if exec.blocked { 1.0 } else { 0.0 });
+        // 12-16 dev-box end-to-end run: when planning accepted no new chapter in this session and
+        // the stepper only reported an earlier already-completed chapter without executing any
+        // station, do not report `goal_met = true` for a no-progress round.
+        if stats.accepted == 0 && exec.done && exec.stations_executed == 0 {
+            return SessionReport {
+                goal_met: Some(false),
+                summary: Some(format_stale_done_summary(stats, exec)),
+                metrics,
+            };
+        }
         return SessionReport {
             goal_met: Some(exec.done),
             summary: Some(exec.summary.clone()),
@@ -183,7 +213,7 @@ struct StepperConfig {
 }
 
 impl StepperConfig {
-    fn build(&self) -> Arc<ChapterStepper> {
+    fn build(&self, agp_run: Option<String>) -> Arc<ChapterStepper> {
         Arc::new(ChapterStepper::new(ChapterStepperOptions {
             game: self.game.clone(),
             execute: self.execute,
@@ -193,6 +223,7 @@ impl StepperConfig {
             runtime: self.runtime.clone(),
             assembly: self.assembly.clone(),
             from: self.from,
+            agp_run,
             now: self.now.clone(),
             warn: self.warn.clone(),
         }))
@@ -209,8 +240,10 @@ struct FfprModuleInner {
     execute: ExecuteMode,
     deps: Option<PathBuf>,
     from: Option<ResumePosition>,
+    env: Env,
     module_version: String,
     service: Arc<dyn PlanningBackend>,
+    launcher: Arc<dyn LaunchBackend>,
     stepper_config: Option<StepperConfig>,
     stepper: AsyncMutex<Option<Arc<ChapterStepper>>>,
     session: Mutex<SessionState>,
@@ -255,8 +288,6 @@ impl FfprModule {
             Some(service) => service,
             None => {
                 let gate = options.gate.unwrap_or_default();
-                let preflight =
-                    default_sim_preflight_factory(game.as_str().to_owned(), env.clone());
                 Arc::new(PlanningService::new(PlanningServiceOptions {
                     game: game.as_str().to_owned(),
                     gate,
@@ -267,8 +298,6 @@ impl FfprModule {
                     facts_limit: None,
                     guide_limit: None,
                     handoff: None,
-                    preflight: Some(preflight),
-                    preflight_timeout_ms: options.preflight_timeout_ms,
                     warn: options.log.clone(),
                 }))
             }
@@ -292,7 +321,11 @@ impl FfprModule {
                     now: options.now,
                     warn: options.log.clone(),
                 });
-        let initial_stepper = stepper_config.as_ref().map(StepperConfig::build);
+        let initial_stepper = stepper_config.as_ref().map(|cfg| cfg.build(None));
+
+        let launcher: Arc<dyn LaunchBackend> = options
+            .launcher
+            .unwrap_or_else(|| Arc::new(LocalLaunchBackend));
 
         Self {
             inner: Arc::new(FfprModuleInner {
@@ -300,10 +333,12 @@ impl FfprModule {
                 execute,
                 deps,
                 from,
+                env,
                 module_version: options
                     .module_version
                     .unwrap_or_else(|| env!("CARGO_PKG_VERSION").to_owned()),
                 service,
+                launcher,
                 stepper_config,
                 stepper: AsyncMutex::new(initial_stepper),
                 session: Mutex::new(SessionState {
@@ -393,7 +428,40 @@ impl GameModule for FfprModule {
             game_id: GameId::new(self.inner.game.as_str()).expect("static game key is non-empty"),
             module_version: self.inner.module_version.clone(),
             toolset_version: TOOLSET_VERSION.to_owned(),
+            capabilities: ModuleCapabilities { launch: true },
         }
+    }
+
+    async fn launch_game(&self, cancel: &CancellationToken) -> Result<LaunchReport> {
+        let result = execute_launch(
+            self.inner.game,
+            self.inner.execute,
+            &self.inner.env,
+            self.inner.launcher.as_ref(),
+            self.inner.log.as_ref(),
+            cancel,
+        )
+        .await
+        .map_err(crate::launch::GameLaunchError::into_game_error);
+        match &result {
+            Ok(report) => {
+                let summary = report.summary.as_deref().unwrap_or("");
+                self.log(&format!(
+                    "打开游戏：game={} execute={} status={} {summary}",
+                    self.inner.game.as_str(),
+                    self.inner.execute.as_str(),
+                    report.status.as_str()
+                ));
+            }
+            Err(error) => {
+                self.log(&format!(
+                    "打开游戏失败：game={} execute={} error={error}",
+                    self.inner.game.as_str(),
+                    self.inner.execute.as_str()
+                ));
+            }
+        }
+        result
     }
 
     async fn list_tools(&self) -> Result<Vec<ToolDescriptor>> {
@@ -512,11 +580,15 @@ impl GameModule for FfprModule {
         if let Some(stepper) = prev_stepper {
             stepper.stop().await;
         }
+        let run_id = session.run_id.to_string();
         {
             let mut guard = self.inner.stepper.lock().await;
-            *guard = self.inner.stepper_config.as_ref().map(StepperConfig::build);
+            *guard = self
+                .inner
+                .stepper_config
+                .as_ref()
+                .map(|cfg| cfg.build(Some(run_id.clone())));
         }
-        let run_id = session.run_id.to_string();
         {
             let mut state = self
                 .inner

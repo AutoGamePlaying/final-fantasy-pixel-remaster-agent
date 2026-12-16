@@ -17,9 +17,17 @@ ffpr-skills = { path = "../ffpr-skills" }
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
+thiserror.workspace = true
 time.workspace = true
 tokio = { workspace = true, features = ["io-std", "signal"] }
 tokio-util.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+agp-platform = { path = "../../../agp/crates/agp-platform" }
+windows-sys = { workspace = true, features = [
+    "Win32_Foundation",
+    "Win32_UI_WindowsAndMessaging",
+] }
 
 [[bin]]
 name = "ffpr-module"

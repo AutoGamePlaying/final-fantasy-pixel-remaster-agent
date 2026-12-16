@@ -495,6 +495,7 @@ async fn list_tools_and_info_match_contract_across_execute_modes() {
     assert_eq!(info.module_version, env!("CARGO_PKG_VERSION"));
     assert_eq!(info.toolset_version, TOOLSET_VERSION);
     assert_eq!(info.toolset_version, "ffpr-planning-1");
+    assert!(info.capabilities.launch);
 
     let tools = module.list_tools().await.expect("list_tools");
     assert_eq!(tools.len(), 4);
@@ -1792,6 +1793,277 @@ async fn same_session_submit_then_execute_preserves_both_planning_and_execution_
     module.dispose().await;
 }
 
+#[tokio::test]
+async fn session_report_marks_stale_completed_chapter_as_not_met_without_new_plan() {
+    let (_dir, env) = make_deps_env("stale-done-no-new-plan");
+    save_approved_plan(&env, &make_two_segment_plan()).await;
+
+    // Seed an already-completed chapter from an earlier session.
+    let mut seed_opts = FfprModuleOptions::new(GameKey::Ff5, ExecuteMode::Sim);
+    seed_opts.env = Some(env.clone());
+    let seed = FfprModule::with_options(seed_opts);
+    let seed_run = RunId::new();
+    seed.start_session(SessionStart {
+        run_id: seed_run,
+        start_save: None,
+    })
+    .await
+    .expect("start seed");
+    let mut seed_state = ChapterStepState::Running;
+    while seed_state == ChapterStepState::Running {
+        let out = seed
+            .call_tool(
+                RUN_CHAPTER_STEP_TOOL_NAME,
+                json!({}),
+                &CallContext::new(seed_run),
+            )
+            .await
+            .expect("seed step");
+        seed_state = extract_step_value(&out).state;
+    }
+    assert_eq!(seed_state, ChapterStepState::Done);
+    seed.end_session().await.expect("end seed");
+    seed.dispose().await;
+
+    // Next session: planning tries twice and fails both times, then execution sees the prior done
+    // chapter without executing any station.
+    let (fake_state, service) = FakePlanningService::new();
+    fake_state
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .submit_impl = Box::new(|_| {
+        Ok(SubmitOutcome {
+            accepted: false,
+            text: "章计划被退回：缺少终局事件".to_owned(),
+            problems: None,
+        })
+    });
+    let mut opts = FfprModuleOptions::new(GameKey::Ff5, ExecuteMode::Sim);
+    opts.env = Some(env);
+    opts.service = Some(service);
+    let module = FfprModule::with_options(opts);
+
+    let run_rejected = RunId::new();
+    module
+        .start_session(SessionStart {
+            run_id: run_rejected,
+            start_save: None,
+        })
+        .await
+        .expect("start rejected session");
+    for _ in 0..2 {
+        let out = module
+            .call_tool(
+                "submit_chapter_plan",
+                json!({ "plan": { "version": 2, "chapter": 2, "goal": "下一章" } }),
+                &CallContext::new(run_rejected),
+            )
+            .await
+            .expect("rejected submit");
+        assert!(!out.is_error);
+    }
+    let step_val = extract_step_value(
+        &module
+            .call_tool(
+                RUN_CHAPTER_STEP_TOOL_NAME,
+                json!({}),
+                &CallContext::new(run_rejected),
+            )
+            .await
+            .expect("stale step"),
+    );
+    assert_eq!(step_val.state, ChapterStepState::Done);
+    assert_eq!(step_val.station, None);
+
+    let rejected_report = module
+        .end_session()
+        .await
+        .expect("end rejected session")
+        .expect("report");
+    assert_eq!(rejected_report.goal_met, Some(false));
+    assert_eq!(
+        rejected_report.summary.as_deref(),
+        Some(
+            "本轮没有通过的新章计划（提交 2 次，退回 2 次）；第 1 章此前已完成，执行器没有可执行的站"
+        )
+    );
+    assert_eq!(
+        rejected_report.metrics,
+        metrics_map(&[
+            ("submissions", 2.0),
+            ("rejections", 2.0),
+            ("accepted", 0.0),
+            ("stations_done", 3.0),
+            ("stations_total", 3.0),
+            ("segments_done", 2.0),
+            ("blocked", 0.0),
+        ])
+    );
+
+    // Same module, another session with zero submissions and zero executed stations.
+    let run_no_submit = RunId::new();
+    module
+        .start_session(SessionStart {
+            run_id: run_no_submit,
+            start_save: None,
+        })
+        .await
+        .expect("start no-submit session");
+    let no_submit_step = extract_step_value(
+        &module
+            .call_tool(
+                RUN_CHAPTER_STEP_TOOL_NAME,
+                json!({}),
+                &CallContext::new(run_no_submit),
+            )
+            .await
+            .expect("no-submit stale step"),
+    );
+    assert_eq!(no_submit_step.state, ChapterStepState::Done);
+    assert_eq!(no_submit_step.station, None);
+
+    let no_submit_report = module
+        .end_session()
+        .await
+        .expect("end no-submit session")
+        .expect("report");
+    assert_eq!(no_submit_report.goal_met, Some(false));
+    assert_eq!(
+        no_submit_report.summary.as_deref(),
+        Some("本轮未提交新章计划；第 1 章此前已完成，执行器没有可执行的站")
+    );
+    module.dispose().await;
+}
+
+#[tokio::test]
+async fn session_report_marks_goal_met_when_session_accepts_and_executes_plan() {
+    let (_dir, env) = make_deps_env("accept-and-exec-report");
+    let plan = make_two_segment_plan();
+    save_approved_plan(&env, &plan).await;
+
+    let (fake_state, service) = FakePlanningService::new();
+    fake_state
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .submit_impl = Box::new(|_| {
+        Ok(SubmitOutcome {
+            accepted: true,
+            text: "第 1 章计划已通过并保存。".to_owned(),
+            problems: None,
+        })
+    });
+    let mut opts = FfprModuleOptions::new(GameKey::Ff5, ExecuteMode::Sim);
+    opts.env = Some(env);
+    opts.service = Some(service);
+    let module = FfprModule::with_options(opts);
+
+    let run_id = RunId::new();
+    module
+        .start_session(SessionStart {
+            run_id,
+            start_save: None,
+        })
+        .await
+        .expect("start");
+    let submit_out = module
+        .call_tool(
+            "submit_chapter_plan",
+            json!({ "plan": plan }),
+            &CallContext::new(run_id),
+        )
+        .await
+        .expect("submit");
+    assert!(!submit_out.is_error);
+
+    let mut step_state = ChapterStepState::Running;
+    while step_state == ChapterStepState::Running {
+        let out = module
+            .call_tool(
+                RUN_CHAPTER_STEP_TOOL_NAME,
+                json!({}),
+                &CallContext::new(run_id),
+            )
+            .await
+            .expect("step");
+        step_state = extract_step_value(&out).state;
+    }
+    assert_eq!(step_state, ChapterStepState::Done);
+
+    let report = module.end_session().await.expect("end").expect("report");
+    assert_eq!(report.goal_met, Some(true));
+    assert_eq!(
+        report.summary.as_deref(),
+        Some("第 1 章执行完成（3/3 站，2 段）")
+    );
+    module.dispose().await;
+}
+
+#[tokio::test]
+async fn session_report_marks_goal_met_when_resuming_unfinished_plan_without_submission() {
+    let (_dir, env) = make_deps_env("resume-unfinished-report");
+    save_approved_plan(&env, &make_two_segment_plan()).await;
+
+    // Session 1 executes only the first station and ends, leaving the chapter unfinished.
+    let mut first_opts = FfprModuleOptions::new(GameKey::Ff5, ExecuteMode::Sim);
+    first_opts.env = Some(env.clone());
+    let first = FfprModule::with_options(first_opts);
+    let run1 = RunId::new();
+    first
+        .start_session(SessionStart {
+            run_id: run1,
+            start_save: None,
+        })
+        .await
+        .expect("start 1");
+    let first_step = extract_step_value(
+        &first
+            .call_tool(
+                RUN_CHAPTER_STEP_TOOL_NAME,
+                json!({}),
+                &CallContext::new(run1),
+            )
+            .await
+            .expect("step 1"),
+    );
+    assert_eq!(first_step.state, ChapterStepState::Running);
+    first.end_session().await.expect("end 1");
+    first.dispose().await;
+
+    // Session 2 submits no plan and resumes the remaining stations to completion.
+    let mut second_opts = FfprModuleOptions::new(GameKey::Ff5, ExecuteMode::Sim);
+    second_opts.env = Some(env);
+    let second = FfprModule::with_options(second_opts);
+    let run2 = RunId::new();
+    second
+        .start_session(SessionStart {
+            run_id: run2,
+            start_save: None,
+        })
+        .await
+        .expect("start 2");
+    let mut step_state = ChapterStepState::Running;
+    while step_state == ChapterStepState::Running {
+        let out = second
+            .call_tool(
+                RUN_CHAPTER_STEP_TOOL_NAME,
+                json!({}),
+                &CallContext::new(run2),
+            )
+            .await
+            .expect("resume step");
+        step_state = extract_step_value(&out).state;
+    }
+    assert_eq!(step_state, ChapterStepState::Done);
+
+    let report = second.end_session().await.expect("end 2").expect("report");
+    assert_eq!(report.goal_met, Some(true));
+    assert_eq!(
+        report.summary.as_deref(),
+        Some("第 1 章执行完成（3/3 站，2 段）")
+    );
+    second.dispose().await;
+}
+
 // ============================================================================
 // Real-data tests ported from test/host/agp/real-data.test.ts (skipped without FFPR_DEPS)
 // ============================================================================
@@ -2041,4 +2313,286 @@ async fn real_data_agp_sim_step_execution_matches_chapter_execution_per_station(
             })
         )
     );
+}
+
+#[tokio::test]
+async fn initialize_advertises_launch_and_non_live_game_launch_returns_not_needed() {
+    for (mode, expected_summary) in [
+        (ExecuteMode::Sim, "假游戏模式不需要打开游戏"),
+        (ExecuteMode::None, "只规划，不需要游戏"),
+    ] {
+        let (_state, service) = FakePlanningService::new();
+        let mut opts = FfprModuleOptions::new(GameKey::Ff5, mode);
+        opts.service = Some(service);
+        let module = FfprModule::with_options(opts);
+        let mut client = RpcClient::spawn(module);
+
+        let init = client
+            .send_ok(
+                1,
+                "initialize",
+                json!({
+                    "protocol_version": "1.0",
+                    "client_name": "agp-test",
+                    "client_version": "0.1.0",
+                }),
+            )
+            .await;
+        assert_eq!(init["info"]["capabilities"]["launch"], json!(true));
+
+        let launched = client.send_ok(2, "game/launch", json!({})).await;
+        assert_eq!(launched["report"]["status"], json!("not_needed"));
+        assert_eq!(launched["report"]["summary"], json!(expected_summary));
+        client.close().await;
+    }
+}
+
+#[tokio::test]
+async fn live_game_launch_with_sim_io_on_map_returns_ready_over_jsonrpc() {
+    use crate::launch::{LaunchBackend, LaunchIoHandle, TitleWaitParams};
+    use ffpr_io::live::LaunchError;
+    use ffpr_io::{GameIO, Reply};
+
+    struct SimMapLaunchBackend {
+        io: Arc<dyn GameIO>,
+    }
+
+    #[async_trait]
+    impl LaunchBackend for SimMapLaunchBackend {
+        async fn snapshot_title_wait(
+            &self,
+            _game: &str,
+            _cancel: &CancellationToken,
+        ) -> std::result::Result<TitleWaitParams, LaunchError> {
+            Ok(TitleWaitParams::default())
+        }
+
+        async fn launch_process(
+            &self,
+            _game: &str,
+            _cancel: &CancellationToken,
+        ) -> std::result::Result<Reply, LaunchError> {
+            Ok(
+                json!({ "state": "started", "already": true, "note": "FF5 已经开着" })
+                    .as_object()
+                    .cloned()
+                    .expect("object"),
+            )
+        }
+
+        async fn wait_for_title(
+            &self,
+            _game: &str,
+            _params: &TitleWaitParams,
+            _cancel: &CancellationToken,
+        ) -> std::result::Result<String, LaunchError> {
+            Err(LaunchError::Message(
+                "already running should not wait for title".to_owned(),
+            ))
+        }
+
+        fn minimize_if_foreground(&self, _game: &str) -> std::result::Result<bool, String> {
+            Ok(false)
+        }
+
+        async fn connect_io(
+            &self,
+            _game: &str,
+            _env: &Env,
+            _cancel: &CancellationToken,
+        ) -> std::result::Result<LaunchIoHandle, String> {
+            Ok(LaunchIoHandle::from_io(Arc::clone(&self.io)))
+        }
+    }
+
+    let (_dir, env) = make_deps_env("launch-sim-map");
+    let cancel = CancellationToken::new();
+    let data = load_game_data("ff5", &env).expect("fixture game data");
+    let graph = load_flag_graph("ff5", &env).ok();
+    let opened = open_sim_game(OpenSimGameOptions {
+        game: "ff5".to_owned(),
+        data: Arc::clone(&data),
+        graph,
+        signal: Some(cancel.clone()),
+        state: None,
+        start: None,
+        encounters: None,
+        milliseconds_per_cell: None,
+        seed: None,
+        env: Some(env.clone()),
+    })
+    .await
+    .expect("open sim game");
+    let before = opened.state.snapshot().position;
+
+    let (_state, service) = FakePlanningService::new();
+    let mut opts = FfprModuleOptions::new(GameKey::Ff5, ExecuteMode::Live);
+    opts.service = Some(service);
+    opts.env = Some(env);
+    opts.launcher = Some(Arc::new(SimMapLaunchBackend {
+        io: Arc::new(opened.io),
+    }));
+    let module = FfprModule::with_options(opts);
+    let mut client = RpcClient::spawn(module);
+    client.init().await;
+
+    let launched = client.send_ok(2, "game/launch", json!({})).await;
+    assert_eq!(launched["report"]["status"], json!("ready"));
+    assert!(
+        launched["report"]["summary"]
+            .as_str()
+            .unwrap_or("")
+            .contains(&before.map_id.to_string()),
+        "unexpected summary: {launched}"
+    );
+    // Confirm the sim state was untouched (no movement or menu keys).
+    assert_eq!(opened.state.snapshot().position, before);
+    client.close().await;
+}
+
+#[tokio::test]
+async fn agp_session_forwards_run_id_to_run_jsonl_and_omits_it_outside_session() {
+    let (_dir, env) = make_deps_env("agp-run-forwarding");
+    let plan = make_two_segment_plan();
+    let cancel = CancellationToken::new();
+    let plan_path = chapter_plan_path("ff5", &env);
+    let mut store = ChapterPlanStore::load("ff5", Some(&plan_path), &cancel)
+        .await
+        .expect("load store");
+    store.save(&plan, &cancel).await.expect("save plan");
+
+    let data = load_game_data("ff5", &env).expect("fixture game data");
+    let graph = load_flag_graph("ff5", &env).expect("fixture flag graph");
+    let opened = open_sim_game(OpenSimGameOptions {
+        game: "ff5".to_owned(),
+        data: Arc::clone(&data),
+        graph: Some(graph.clone()),
+        signal: Some(cancel.clone()),
+        state: None,
+        start: None,
+        encounters: Some(0.0),
+        milliseconds_per_cell: Some(0.0),
+        seed: Some(1.0),
+        env: Some(env.clone()),
+    })
+    .await
+    .expect("open sim game");
+    let shared_io: Arc<dyn ffpr_io::GameIO> = Arc::new(opened.io);
+
+    let mut options = FfprModuleOptions::new(GameKey::Ff5, ExecuteMode::Live);
+    options.env = Some(env.clone());
+    options.runtime = Some(Arc::new(move |_| {
+        let io = Arc::clone(&shared_io);
+        let data = Arc::clone(&data);
+        let graph = graph.clone();
+        Box::pin(async move {
+            Ok(ChapterRuntime {
+                io,
+                data,
+                graph: Some(graph),
+                state: None,
+                bridge_link: None,
+            })
+        })
+    }));
+    let module = FfprModule::with_options(options);
+
+    let run_id = RunId::new();
+    let run_id_str = run_id.to_string();
+    module
+        .start_session(SessionStart {
+            run_id,
+            start_save: None,
+        })
+        .await
+        .expect("start session");
+
+    let step = extract_step_value(
+        &module
+            .call_tool("run_chapter_step", json!({}), &CallContext::new(run_id))
+            .await
+            .expect("first step"),
+    );
+    assert_eq!(step.state, ChapterStepState::Running);
+    let _ = module.end_session().await.expect("end session");
+    module.dispose().await;
+
+    let raw = tokio::fs::read_to_string(run_file("ff5", &env))
+        .await
+        .expect("read live run-ff5.jsonl");
+    let lines: Vec<&str> = raw.lines().filter(|line| !line.trim().is_empty()).collect();
+    assert!(!lines.is_empty());
+    for line in &lines {
+        let parsed: Value = serde_json::from_str(line).expect("parse jsonl line");
+        assert_eq!(
+            parsed.get("agpRun").and_then(Value::as_str),
+            Some(run_id_str.as_str()),
+            "missing or wrong agpRun in {line}"
+        );
+        // `agpRun` must immediately follow `run`.
+        let run_pos = line.find("\"run\":").expect("run key");
+        let agp_pos = line.find("\"agpRun\":").expect("agpRun key");
+        let chapter_pos = line.find("\"chapter\":").expect("chapter key");
+        assert!(
+            run_pos < agp_pos && agp_pos < chapter_pos,
+            "unexpected field order in {line}"
+        );
+    }
+
+    // Running directly via `run_chapter_execution` (CLI path, outside an AGP session) omits `agpRun`.
+    let (_cli_dir, cli_env) = make_deps_env("agp-run-cli-omitted");
+    let cli_data = load_game_data("ff5", &cli_env).expect("cli fixture game data");
+    let cli_graph = load_flag_graph("ff5", &cli_env).expect("cli fixture flag graph");
+    let cli_opened = open_sim_game(OpenSimGameOptions {
+        game: "ff5".to_owned(),
+        data: Arc::clone(&cli_data),
+        graph: Some(cli_graph.clone()),
+        signal: Some(cancel.clone()),
+        state: None,
+        start: None,
+        encounters: Some(0.0),
+        milliseconds_per_cell: Some(0.0),
+        seed: Some(1.0),
+        env: Some(cli_env.clone()),
+    })
+    .await
+    .expect("open cli sim game");
+    let cli_io: Arc<dyn ffpr_io::GameIO> = Arc::new(cli_opened.io);
+    let _cli_res = run_chapter_execution(ChapterExecutionOptions {
+        game: "ff5".to_owned(),
+        execute: ActiveExecuteMode::Live,
+        plan: &plan,
+        progress: None,
+        signal: &cancel,
+        env: Some(cli_env.clone()),
+        progress_path: None,
+        log_file: None,
+        runtime: Some(Arc::new(move |_| {
+            let io = Arc::clone(&cli_io);
+            let data = Arc::clone(&cli_data);
+            let graph = cli_graph.clone();
+            Box::pin(async move {
+                Ok(ChapterRuntime {
+                    io,
+                    data,
+                    graph: Some(graph),
+                    state: None,
+                    bridge_link: None,
+                })
+            })
+        })),
+        assembly: None,
+        before_station: None,
+        from: None,
+        on_event: None,
+        now: None,
+        warn: None,
+    })
+    .await
+    .expect("cli run");
+    let cli_raw = tokio::fs::read_to_string(run_file("ff5", &cli_env))
+        .await
+        .expect("read cli run-ff5.jsonl");
+    assert!(!cli_raw.trim().is_empty());
+    assert!(!cli_raw.contains("\"agpRun\""), "{cli_raw}");
 }

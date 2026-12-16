@@ -253,8 +253,15 @@ fn quoted_values(text: &str, name: &str) -> Vec<String> {
 
 #[cfg(windows)]
 fn steam_root() -> Result<PathBuf, LaunchError> {
+    use std::os::windows::process::CommandExt as _;
+
+    // 12-16: `ffpr-agent.exe` uses `#![windows_subsystem = "windows"]`; spawning a console tool
+    // without `CREATE_NO_WINDOW` flashes a black console window on Windows.
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+
     if let Ok(output) = std::process::Command::new("reg.exe")
         .args(["query", "HKCU\\Software\\Valve\\Steam", "/v", "SteamPath"])
+        .creation_flags(CREATE_NO_WINDOW)
         .output()
         && output.status.success()
     {
@@ -564,10 +571,92 @@ fn locked_reply(requested_again: Option<bool>) -> Reply {
     result
 }
 
+/// Checks whether a probe file's contents record both the bridge plugin's `hello` (matching
+/// `version` when provided) and the `Title` scene.
+pub fn probe_reached_title(text: &str, version: Option<&str>) -> bool {
+    let has_plugin = match version {
+        Some(ver) => text.contains(&format!("\"plugin\":\"{ver}\"")),
+        None => text.contains("\"plugin\":\""),
+    };
+    has_plugin && text.contains("\"name\":\"Title\"")
+}
+
+/// Returns the lexicographically newest `probe-*.jsonl` filename inside `probe_dir`, or `None`
+/// when the directory does not exist or contains no probe files.
+pub async fn latest_probe_name_in_dir(probe_dir: &Path) -> Result<Option<String>, LaunchError> {
+    let Some(path) = newest_title_probe(probe_dir, "").await? else {
+        return Ok(None);
+    };
+    Ok(path
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned()))
+}
+
+/// Returns the lexicographically newest `probe-*.jsonl` filename currently in `<game>/BepInEx/ffpr`,
+/// used as the `after` watermark before launching a fresh game instance.
+pub async fn latest_probe_name(game: &str) -> Result<Option<String>, LaunchError> {
+    let probe_dir = find_game_dir(game)?.join("BepInEx").join("ffpr");
+    latest_probe_name_in_dir(&probe_dir).await
+}
+
+/// Reads the installed bridge version from `<game_dir>/BepInEx/plugins/FfprBridge/version.txt`,
+/// returning `Ok(None)` when the file is absent or empty.
+pub async fn installed_bridge_version_in_dir(
+    game_dir: &Path,
+) -> Result<Option<String>, LaunchError> {
+    let version_path = game_dir
+        .join("BepInEx")
+        .join("plugins")
+        .join("FfprBridge")
+        .join("version.txt");
+    match tokio::fs::read_to_string(&version_path).await {
+        Ok(text) => {
+            let trimmed = text.trim_start_matches('\u{feff}').trim();
+            if trimmed.is_empty() {
+                Ok(None)
+            } else {
+                Ok(Some(trimmed.to_owned()))
+            }
+        }
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(err) => Err(LaunchError::Message(format!(
+            "读不了桥插件版本文件 {}:{err}",
+            version_path.display()
+        ))),
+    }
+}
+
+/// Reads the installed bridge version from `<game>/BepInEx/plugins/FfprBridge/version.txt`,
+/// mirroring `InstalledBridgeVersion` in `machine/BridgeGui.cs`.
+pub async fn installed_bridge_version(game: &str) -> Result<Option<String>, LaunchError> {
+    let game_dir = find_game_dir(game)?;
+    installed_bridge_version_in_dir(&game_dir).await
+}
+
 /// Waits for a newer probe to contain both the expected bridge version and the Title scene.
 pub async fn wait_for_title(
     game: &str,
     version: &str,
+    after: &str,
+    timeout: Duration,
+    cancellation: &CancellationToken,
+) -> Result<String, LaunchError> {
+    wait_for_title_with_version(game, Some(version), after, timeout, cancellation).await
+}
+
+/// Waits for a newer probe written by any installed bridge version to report the Title scene.
+pub async fn wait_for_title_any_version(
+    game: &str,
+    after: &str,
+    timeout: Duration,
+    cancellation: &CancellationToken,
+) -> Result<String, LaunchError> {
+    wait_for_title_with_version(game, None, after, timeout, cancellation).await
+}
+
+async fn wait_for_title_with_version(
+    game: &str,
+    version: Option<&str>,
     after: &str,
     timeout: Duration,
     cancellation: &CancellationToken,
@@ -582,9 +671,7 @@ pub async fn wait_for_title(
             let text = tokio::fs::read_to_string(&path).await.map_err(|err| {
                 LaunchError::Message(format!("读不了标题探针 {}:{err}", path.display()))
             })?;
-            if text.contains(&format!("\"plugin\":\"{version}\""))
-                && text.contains("\"name\":\"Title\"")
-            {
+            if probe_reached_title(&text, version) {
                 return path
                     .file_name()
                     .map(|name| name.to_string_lossy().into_owned())
@@ -593,10 +680,14 @@ pub async fn wait_for_title(
         }
         sleep(2_000, cancellation).await?;
     }
-    Err(LaunchError::Message(format!(
-        "{} 秒内没有看到桥插件 {version} 到达标题画面",
-        timeout.as_secs()
-    )))
+    let message = match version {
+        Some(ver) => format!(
+            "{} 秒内没有看到桥插件 {ver} 到达标题画面",
+            timeout.as_secs()
+        ),
+        None => format!("{} 秒内没有看到桥插件到达标题画面", timeout.as_secs()),
+    };
+    Err(LaunchError::Message(message))
 }
 
 pub async fn launch_and_wait_title(
@@ -665,7 +756,9 @@ mod tests {
     use tokio_util::sync::CancellationToken;
 
     use super::{
-        LaunchDecision, launch_game, new_steam_log_contains, steam_log_time, wait_for_title,
+        LaunchDecision, installed_bridge_version_in_dir, latest_probe_name_in_dir, launch_game,
+        new_steam_log_contains, probe_reached_title, steam_log_time, wait_for_title,
+        wait_for_title_any_version,
     };
 
     fn keys(values: &[&str]) -> Vec<String> {
@@ -751,5 +844,67 @@ mod tests {
             .await
             .expect_err("non-Windows title wait must fail");
         assert_eq!(title.to_string(), "启动游戏只能在 Windows 游戏主机上用");
+        let any_title = wait_for_title_any_version("ff5", "", Duration::ZERO, &cancel)
+            .await
+            .expect_err("non-Windows any-version title wait must fail");
+        assert_eq!(any_title.to_string(), "启动游戏只能在 Windows 游戏主机上用");
+    }
+
+    #[test]
+    fn probe_reached_title_checks_optional_plugin_version_and_title_scene() {
+        let sample = r#"{"type":"hello","plugin":"0.14.11"}
+{"type":"sample","scene":{"name":"Title","state":null}}"#;
+        assert!(probe_reached_title(sample, Some("0.14.11")));
+        assert!(!probe_reached_title(sample, Some("0.14.10")));
+        assert!(probe_reached_title(sample, None));
+
+        let field_only = r#"{"type":"hello","plugin":"0.14.11"}
+{"type":"sample","scene":{"name":"Field","state":"Player"}}"#;
+        assert!(!probe_reached_title(field_only, Some("0.14.11")));
+        assert!(!probe_reached_title(field_only, None));
+    }
+
+    #[tokio::test]
+    async fn latest_probe_name_and_installed_version_read_expected_files() {
+        let root =
+            std::env::temp_dir().join(format!("ffpr-io-launch-helpers-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let probe_dir = root.join("BepInEx").join("ffpr");
+        let plugin_dir = root.join("BepInEx").join("plugins").join("FfprBridge");
+        std::fs::create_dir_all(&probe_dir).expect("create probe dir");
+        std::fs::create_dir_all(&plugin_dir).expect("create plugin dir");
+
+        assert_eq!(
+            latest_probe_name_in_dir(&probe_dir)
+                .await
+                .expect("empty probe dir"),
+            None
+        );
+        assert_eq!(
+            installed_bridge_version_in_dir(&root)
+                .await
+                .expect("missing version file"),
+            None
+        );
+
+        std::fs::write(probe_dir.join("probe-20261215-010000.jsonl"), "").expect("old probe");
+        std::fs::write(probe_dir.join("probe-20261216-020000.jsonl"), "").expect("new probe");
+        std::fs::write(probe_dir.join("other.jsonl"), "").expect("other file");
+        std::fs::write(plugin_dir.join("version.txt"), "\u{feff}0.14.11\r\n").expect("version");
+
+        assert_eq!(
+            latest_probe_name_in_dir(&probe_dir)
+                .await
+                .expect("latest probe"),
+            Some("probe-20261216-020000.jsonl".to_owned())
+        );
+        assert_eq!(
+            installed_bridge_version_in_dir(&root)
+                .await
+                .expect("installed version"),
+            Some("0.14.11".to_owned())
+        );
+
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

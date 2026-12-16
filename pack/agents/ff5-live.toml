@@ -1,0 +1,34 @@
+# FINAL FANTASY V Pixel Remaster: plan the current chapter, then play it on the real game.
+# The module works out the current chapter from the run state under FFPR_DEPS (finished progress
+# or saved chapter end), so this one preset continues the game chapter after chapter.
+# ffpr-agent.exe (crates/ffpr-agent) builds the same run in code and embeds the same prompts.
+
+[run]
+game = "ff5"
+
+[agent]
+name = "FF5 接着玩"
+description = "为 FF5 的当前章编写整章计划并在真实游戏里逐步执行（会操作真实游戏）；上次没执行完的章接着执行"
+system_prompt_file = "prompts/ff5-ch1-plan-system.md"
+task_file = "prompts/ff5-plan-task.md"
+# Full-chapter planning uses highest reasoning effort (11-11 decision).
+reasoning_effort = "max"
+# Full-chapter planning accumulates long fact sheets and walkthrough text; enable compaction to summarize earlier large tool outputs.
+compaction = true
+
+[policy]
+categories = ["data", "plan", "status"]
+
+[budget]
+# Same limits as the per-chapter presets: 150 model calls and 2 hours cover one chapter plan.
+max_model_calls = 150
+max_tokens = 20000000
+max_wall_clock_seconds = 7200
+
+[execute]
+tool = "run_chapter_step"
+max_steps = 500
+max_wall_clock_seconds = 21600
+
+[module]
+args_append = ["ff5", "--execute", "live"]
