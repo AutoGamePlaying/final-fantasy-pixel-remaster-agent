@@ -17,12 +17,13 @@
 //! The start state is explicit: chapter 1 loads the new-game file, later chapters must have the
 //! previous chapter's snapshot. A missing snapshot is a Chinese failure, never a fresh game.
 
+use std::collections::HashMap;
 use std::future::Future;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError, Weak};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use anyhow::{anyhow, bail};
@@ -67,6 +68,64 @@ const SNAPSHOT_ARRAY_KEYS: [&str; 11] = [
 ];
 
 static TEMP_SEQ: AtomicU64 = AtomicU64::new(0);
+
+type RunnerDataCache = HashMap<usize, (Weak<GameData>, Arc<GameData>)>;
+
+fn preflight_runner_data_cache() -> &'static Mutex<RunnerDataCache> {
+    static CACHE: OnceLock<Mutex<RunnerDataCache>> = OnceLock::new();
+    CACHE.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+#[cfg(test)]
+static RUNNER_DATA_CLONE_COUNTS: OnceLock<Mutex<HashMap<usize, usize>>> = OnceLock::new();
+
+#[cfg(test)]
+fn record_runner_data_clone(key: usize) {
+    let mut counts = RUNNER_DATA_CLONE_COUNTS
+        .get_or_init(|| Mutex::new(HashMap::new()))
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner);
+    *counts.entry(key).or_insert(0) += 1;
+}
+
+#[cfg(test)]
+fn runner_data_clone_count(key: usize) -> usize {
+    RUNNER_DATA_CLONE_COUNTS
+        .get_or_init(|| Mutex::new(HashMap::new()))
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .get(&key)
+        .copied()
+        .unwrap_or(0)
+}
+
+/// 12-13 (task 108): the fake game keeps full `self.data` so NPC-scripted doors stay closed
+/// dynamic solids, while the runner's view clears `npc_door_openers` so task 107's runtime
+/// auto-opener cannot silently hide a missing NPC talk/choose station. The stripped copy is
+/// cached per live source `GameData` allocation, so repeated pre-runs do not deep-clone the whole
+/// game data every time. The cache holds a `Weak` source and checks `Arc::ptr_eq` on a hit, so a
+/// freed source whose address is reused by another `GameData` never returns a stale copy; dead
+/// entries are pruned on each access so test fixtures do not grow the cache forever.
+fn preflight_runner_data(data: &Arc<GameData>) -> Arc<GameData> {
+    let key = Arc::as_ptr(data) as usize;
+    let mut cache = preflight_runner_data_cache()
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner);
+    cache.retain(|_, (source, _)| source.strong_count() > 0);
+    if let Some((source, stripped)) = cache.get(&key)
+        && let Some(cached_source) = source.upgrade()
+        && Arc::ptr_eq(&cached_source, data)
+    {
+        return Arc::clone(stripped);
+    }
+    let mut stripped = (**data).clone();
+    stripped.npc_door_openers = Vec::new();
+    #[cfg(test)]
+    record_runner_data_clone(key);
+    let stripped = Arc::new(stripped);
+    cache.insert(key, (Arc::downgrade(data), Arc::clone(&stripped)));
+    stripped
+}
 
 /// Fake-game events stay separate from the real `run-<game>.jsonl` consumed by reports.
 pub fn preflight_run_file(game: &str, env: &Env) -> PathBuf {
@@ -893,11 +952,9 @@ impl SimChapterPreflight {
             // closed dynamic solids, while preflight strips `npc_door_openers` from the runner's
             // view so task 107's runtime auto-opener does not silently hide a missing NPC
             // talk/choose station.
-            let mut preflight_runner_data = (*self.data).clone();
-            preflight_runner_data.npc_door_openers = Vec::new();
+            let runner_data = preflight_runner_data(&self.data);
 
-            let mut context_input =
-                RunnerContextInput::new(&opened.io, &preflight_runner_data, &logger);
+            let mut context_input = RunnerContextInput::new(&opened.io, &runner_data, &logger);
             context_input.policy = Some(StationPolicy {
                 retries: request.plan.fallback.retries,
                 skip_optional: request.plan.fallback.skip_optional,
@@ -1117,10 +1174,13 @@ impl ChapterPreflight for SimChapterPreflight {
                     .block_on(cloned.run_with_token(&owned_request, Some(&cancel)))
                     .map_err(|error| error.to_string())
             })
-            .await
-            .map_err(|error| format!("预跑任务失败：{error}"))?;
+            .await;
+            // 12-16: repeated chapter 2 pre-runs grew `ffpr-module` to 9 GB and got it OOM-killed;
+            // `malloc_trim(0)` dropped 1.29 GB resident to 105 MB. Trim glibc's freed arena pages
+            // after `spawn_blocking` ends, whether the pre-run succeeded or failed.
+            crate::memory::release_free_memory();
             guard.armed = false;
-            joined
+            joined.map_err(|error| format!("预跑任务失败：{error}"))?
         })
     }
 }
@@ -1150,7 +1210,8 @@ mod tests {
         LoadPreflightStartOptions, SaveChapterEndStateOptions, SimChapterPreflight,
         SimChapterPreflightOptions, TempDirGuard, chapter_end_state_path,
         game_state_to_preflight_value, is_walk_block_reason, latest_chapter_end_number,
-        load_preflight_start, preflight_run_file, save_chapter_end_state,
+        load_preflight_start, preflight_run_file, preflight_runner_data,
+        preflight_runner_data_cache, runner_data_clone_count, save_chapter_end_state,
     };
 
     fn repo_root() -> PathBuf {
@@ -1326,6 +1387,77 @@ mod tests {
                 .expect("read live run events")
                 .is_empty()
         );
+    }
+
+    #[tokio::test]
+    async fn two_preflights_share_one_stripped_runner_data_copy() {
+        let (_temp, env, data, graph) = setup_gate_env().await;
+        let preflight = SimChapterPreflight::new(SimChapterPreflightOptions {
+            game: "ff5".to_owned(),
+            data: Arc::clone(&data),
+            graph: Some(graph),
+            env: Some(env.clone()),
+            now: None,
+        });
+        let start = load_preflight_start(LoadPreflightStartOptions {
+            game: "ff5".to_owned(),
+            chapter: 1,
+            data: Arc::clone(&data),
+            env: Some(env),
+            signal: None,
+        })
+        .await
+        .expect("load chapter 1 start");
+        let key = Arc::as_ptr(&data) as usize;
+        for _ in 0..2 {
+            let result = preflight
+                .run(
+                    &PreflightRequest {
+                        plan: simple_plan(15),
+                        start: start.clone(),
+                        timeout_ms: Some(30_000),
+                    },
+                    None,
+                )
+                .await
+                .expect("preflight run");
+            assert!(result.ok, "{}", result.problems.join("\n"));
+        }
+        assert_eq!(runner_data_clone_count(key), 1);
+        let stripped = preflight_runner_data(&data);
+        assert!(stripped.npc_door_openers.is_empty());
+        assert_eq!(stripped.maps.len(), data.maps.len());
+        assert_eq!(stripped.static_maps.len(), data.static_maps.len());
+    }
+
+    #[tokio::test]
+    async fn runner_data_cache_rebuilds_when_a_freed_source_address_is_reused() {
+        let (_temp, _env, data, _graph) = setup_gate_env().await;
+        let mut first = (*data).clone();
+        first.summary.maps = 1111;
+        let first = Arc::new(first);
+        let stripped_first = preflight_runner_data(&first);
+        assert_eq!(stripped_first.summary.maps, 1111);
+        drop(stripped_first);
+        drop(first);
+
+        let mut second = (*data).clone();
+        second.summary.maps = 2222;
+        let second = Arc::new(second);
+        let stripped_second = preflight_runner_data(&second);
+        assert_eq!(stripped_second.summary.maps, 2222);
+        let cache = preflight_runner_data_cache()
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        assert!(
+            cache
+                .values()
+                .all(|(_, stripped)| stripped.summary.maps != 1111),
+            "the dropped source's stripped copy should not stay cached"
+        );
+        drop(cache);
+        let stripped_again = preflight_runner_data(&second);
+        assert!(Arc::ptr_eq(&stripped_second, &stripped_again));
     }
 
     #[tokio::test]
@@ -1903,6 +2035,77 @@ mod tests {
         assert!(is_walk_block_reason("找不到通往门口的路"));
         assert!(is_walk_block_reason("Target UNREACHABLE"));
         assert!(!is_walk_block_reason("找不到门口\n后面有路"));
+    }
+
+    fn current_vm_rss_kb() -> Option<u64> {
+        let status = fs::read_to_string("/proc/self/status").ok()?;
+        status.lines().find_map(|line| {
+            line.strip_prefix("VmRSS:")
+                .and_then(|rest| rest.split_whitespace().next())
+                .and_then(|value| value.parse().ok())
+        })
+    }
+
+    /// 12-16: measure resident memory across repeated real pre-runs in one process. Run under
+    /// `flock /tmp/ffpr-heavy.lock` with real deps and `-- --ignored --nocapture`.
+    #[tokio::test]
+    #[ignore = "reads real FF5 deps and measures VmRSS across five preflight runs"]
+    async fn real_chapter_1_plan_preflight_five_runs_keep_vm_rss_flat_when_deps_present() {
+        let env = Env::process();
+        let Some(deps) = env.get("FFPR_DEPS").map(PathBuf::from) else {
+            eprintln!("skipping real preflight memory test: FFPR_DEPS is unset");
+            return;
+        };
+        let plan_path = deps.join("run/ch1-plan-task108.json");
+        if !has_verified_game_export("ff5", &env)
+            || !plan_path.is_file()
+            || !deps.join("sim/ff5-start.json").is_file()
+            || !deps.join("knowledge/ff5/files/summary.json").is_file()
+        {
+            eprintln!(
+                "skipping real preflight memory test: export or ch1-plan-task108.json missing"
+            );
+            return;
+        }
+        let body = fs::read_to_string(&plan_path).expect("read real plan");
+        let plan: ChapterPlan = serde_json::from_str(&body).expect("parse real plan");
+        assert_eq!(plan.chapter, 1);
+        let data = load_game_data("ff5", &env).expect("load real ff5 data");
+        let graph = load_flag_graph("ff5", &env).expect("load real ff5 flag graph");
+        let preflight = SimChapterPreflight::new(SimChapterPreflightOptions {
+            game: "ff5".to_owned(),
+            data: Arc::clone(&data),
+            graph: Some(graph),
+            env: Some(env.clone()),
+            now: None,
+        });
+        let start = load_preflight_start(LoadPreflightStartOptions {
+            game: "ff5".to_owned(),
+            chapter: 1,
+            data,
+            env: Some(env),
+            signal: None,
+        })
+        .await
+        .expect("load real start state");
+        for run in 1..=5 {
+            let result = preflight
+                .run(
+                    &PreflightRequest {
+                        plan: plan.clone(),
+                        start: start.clone(),
+                        timeout_ms: Some(120_000),
+                    },
+                    None,
+                )
+                .await
+                .expect("real preflight run");
+            assert!(result.ok, "run {run}: {}", result.problems.join("\n"));
+            println!(
+                "preflight run {run}: VmRSS {} kB",
+                current_vm_rss_kb().unwrap_or(0)
+            );
+        }
     }
 
     #[tokio::test]

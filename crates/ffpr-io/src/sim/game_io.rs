@@ -66,6 +66,9 @@ pub struct SimGameIO {
     walking_options: Arc<FieldOptions>,
     graph: Option<FlagGraph>,
     signal: Option<CancellationToken>,
+    /// Strong owner of the story slot used by `shop.on_close`; the callback itself only holds a
+    /// `Weak` so dropping `SimGameIO` releases the story, shop, and game data together.
+    _story_slot: Arc<OnceLock<SimStory>>,
 }
 
 /// Builds the offline fake game's `GameIO`, mirroring `createSimGameIO`.
@@ -100,10 +103,17 @@ pub fn create_sim_game_io(
     )
     .map_err(|error| error.to_string())?;
     let menus = SimMenus::new(state.clone(), repository.clone());
+    // 12-16: each fake-game pre-run leaked roughly 850 MB. This closure used to hold a strong
+    // `Arc<OnceLock<SimStory>>` while `SimStory::open_shop` held a strong `SimShop`, forming a
+    // cycle that survived `SimGameIO` being dropped. Hold only a `Weak` here and let `SimGameIO`
+    // own the strong slot; the shop still calls `story.after_shop()` while the IO is alive.
     let story_slot: Arc<OnceLock<SimStory>> = Arc::new(OnceLock::new());
-    let slot_for_shop = Arc::clone(&story_slot);
+    let slot_for_shop = Arc::downgrade(&story_slot);
     let shop = SimShop::with_fallible_on_close(state.clone(), repository.clone(), move || {
-        let Some(story) = slot_for_shop.get() else {
+        let Some(slot) = slot_for_shop.upgrade() else {
+            return Ok(());
+        };
+        let Some(story) = slot.get() else {
             return Ok(());
         };
         story.after_shop()
@@ -186,6 +196,7 @@ pub fn create_sim_game_io(
         walking_options: Arc::new(walking_options),
         graph: options.graph,
         signal: options.signal,
+        _story_slot: story_slot,
     })
 }
 
@@ -1276,6 +1287,54 @@ mod tests {
             sample.scene.and_then(|scene| scene.state).as_deref(),
             Some("Shop")
         );
+    }
+
+    #[tokio::test]
+    async fn dropping_sim_game_io_after_opening_and_closing_shop_releases_story_and_shop() {
+        let (repository, _) = repository_and_data();
+        let state = state_at(
+            2,
+            [3, 2],
+            FieldStateOptions {
+                facing: Facing::Up,
+                ..FieldStateOptions::default()
+            },
+        );
+        let io = io_for(
+            state,
+            repository,
+            SimGameIOOptions {
+                graph: Some(empty_graph()),
+                ..SimGameIOOptions::default()
+            },
+        );
+        let story_released = io
+            .story
+            .as_ref()
+            .expect("graph builds a story")
+            .release_probe();
+        let shop_released = io.shop.release_probe();
+        assert!(!story_released());
+        assert!(!shop_released());
+
+        send_ok(&io, "keys", json!({ "keys": ["Enter"] })).await;
+        assert_eq!(
+            crate::replies::parse_shop(&query_ok(&io, "shop").await)
+                .expect("shop")
+                .open,
+            true
+        );
+        send_ok(&io, "leave", json!({})).await;
+        assert_eq!(
+            crate::replies::parse_shop(&query_ok(&io, "shop").await)
+                .expect("shop")
+                .open,
+            false
+        );
+
+        drop(io);
+        assert!(story_released(), "story kept alive after SimGameIO drop");
+        assert!(shop_released(), "shop kept alive after SimGameIO drop");
     }
 
     #[tokio::test]

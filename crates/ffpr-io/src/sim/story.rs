@@ -145,6 +145,12 @@ impl SimStory {
             .unwrap_or_else(PoisonError::into_inner)
     }
 
+    #[cfg(test)]
+    pub(crate) fn release_probe(&self) -> impl Fn() -> bool + Send + Sync + use<> {
+        let shared = Arc::downgrade(&self.shared);
+        move || shared.upgrade().is_none()
+    }
+
     fn set_last_message_key(&self, key: Option<String>) {
         self.lock_mutable().last_message_key = key;
     }

@@ -189,6 +189,12 @@ impl SimShop {
         self.inner.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    #[cfg(test)]
+    pub(crate) fn release_probe(&self) -> impl Fn() -> bool + Send + Sync + use<> {
+        let inner = Arc::downgrade(&self.inner);
+        move || inner.upgrade().is_none()
+    }
+
     /// Opens shop `shop_id` from offline game data and switches the scene to `GameScene::Shop`.
     pub fn open(&self, shop_id: i64) -> Result<(), SimShopError> {
         let found = shop_by_id(self.repository.game_data(), shop_id);
