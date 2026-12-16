@@ -1179,11 +1179,21 @@ mod tests {
     #[tokio::test]
     async fn get_last_sample_reads_newest_complete_sample_from_probe_tail() {
         let directory = TempDir::new("samples");
+        let old_probe = directory.path().join("probe-old.jsonl");
         std::fs::write(
-            directory.path().join("probe-old.jsonl"),
+            &old_probe,
             "{\"type\":\"sample\",\"scene\":{\"state\":\"Event\"}}\n",
         )
         .expect("old probe");
+        // 12-16 CI: two writes in a row can share one mtime tick, and then the old probe may win.
+        // Age it explicitly so the newest-probe choice does not depend on timestamp granularity.
+        std::fs::File::options()
+            .write(true)
+            .open(&old_probe)
+            .and_then(|file| {
+                file.set_modified(std::time::SystemTime::now() - std::time::Duration::from_secs(60))
+            })
+            .expect("age old probe");
         let probe = directory.path().join("probe-new.jsonl");
         std::fs::write(
             &probe,
