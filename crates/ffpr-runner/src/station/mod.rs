@@ -24,8 +24,9 @@ pub use battle::{
 };
 pub use context::{RunnerContextInput, create_runner_context, with_segment};
 pub use observe::{
-    Observation, PartyHealth, PartyHealthMember, PartyLevel, observe, read_party_health,
-    read_party_levels,
+    DEFAULT_FAILURE_STATE_TIMEOUT, FailureStateCapture, Observation, PartyHealth,
+    PartyHealthMember, PartyLevel, RecentInputsFn, capture_failure_state, observe,
+    read_party_health, read_party_levels,
 };
 pub use policy::{
     BattleTableChoice, BattleTableSource, DEFAULT_STATION_POLICY, battle_table_for,

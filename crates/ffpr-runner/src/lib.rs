@@ -19,9 +19,10 @@ mod testing;
 
 // --- log (`src/runner/log.ts`) ---
 pub use log::{
-    NowFn, RUN_EVENT_TYPES, RunEvent, RunEventInput, RunEventType, RunLogError, RunLogSink,
-    RunLogger, RunLoggerOptions, RunStationResult, WarnFn, format_iso_millis, is_run_event,
-    read_run_events, run_file,
+    FailureBattleEnemy, FailureBattleState, FailureDialogState, FailureGameState, FailureItem,
+    FailureMapState, FailurePartyMember, NowFn, RUN_EVENT_TYPES, RecentInputRecord, RunEvent,
+    RunEventInput, RunEventType, RunLogError, RunLogSink, RunLogger, RunLoggerOptions,
+    RunStationResult, WarnFn, format_iso_millis, is_run_event, read_run_events, run_file,
 };
 
 // --- chapter (`src/runner/chapter.ts`) ---
@@ -91,10 +92,11 @@ pub use report::{
 pub use station::{
     ApproachKind, ApproachOptions, BattleRules, BattleRun, BattleRunKind, BattleTableChoice,
     BattleTableRow, BattleTableSource, BattleTableUse, BattleVerdict, BeforeStationFuture,
-    BeforeStationHook, BossTableRow, DEFAULT_STATION_POLICY, FightCurrentOptions, Observation,
-    OpenShopOutcome, PartyHealth, PartyHealthMember, PartyLevel, PlanWalkOptions, PrepareAction,
-    PrepareActionKind, PrepareOutcome, PrepareOutcomeKind, PurchaseBought, PurchaseOutcome,
-    ReachCellOptions, ReachOutcome, ResolveOutcome, ResolvedBoss, ResolvedExit, ResolvedInteract,
+    BeforeStationHook, BossTableRow, DEFAULT_FAILURE_STATE_TIMEOUT, DEFAULT_STATION_POLICY,
+    FailureStateCapture, FightCurrentOptions, Observation, OpenShopOutcome, PartyHealth,
+    PartyHealthMember, PartyLevel, PlanWalkOptions, PrepareAction, PrepareActionKind,
+    PrepareOutcome, PrepareOutcomeKind, PurchaseBought, PurchaseOutcome, ReachCellOptions,
+    ReachOutcome, RecentInputsFn, ResolveOutcome, ResolvedBoss, ResolvedExit, ResolvedInteract,
     ResolvedLocation, ResolvedMap, ResolvedRestorePoint, ResolvedSavePoint, ResolvedShop,
     ResolvedTarget, RunnerContext, RunnerContextInput, SayFn, SegmentOutcome, SegmentRunOptions,
     SettleAction, SettleActionKind, SettleFailureReason, SettleOptions, SettleOutcome,
@@ -103,11 +105,11 @@ pub use station::{
     StationNeedsHandling, StationOutcome, StationPolicy, StationRun, StationRunOptions,
     StationSkipped, StopBattleSettlement, already_done, battle_hooks_for, battle_is_boss,
     battle_rules_of, battle_step, battle_table_for, battle_table_for_map,
-    battle_table_index_for_map, boss_tables_for_group, buy_at_shop, create_runner_context,
-    default_battle_table, default_table_for, describe_reference, done, evidence, failure,
-    fight_current, grind_targets, low_hp_line, needs_handling, observe, open_shop, plan_walk,
-    policy_from_fallback, prepare_segment, reach_cell, reach_map, read_party_health,
-    read_party_levels, recovery_warning, resolve_shop_reference, resolve_target, run_growth,
-    run_segment, run_station, settle_battle_before_stop, settle_scene, should_retry, skipped,
-    station_label, wait_for_step_event, walk_with_battles, with_segment,
+    battle_table_index_for_map, boss_tables_for_group, buy_at_shop, capture_failure_state,
+    create_runner_context, default_battle_table, default_table_for, describe_reference, done,
+    evidence, failure, fight_current, grind_targets, low_hp_line, needs_handling, observe,
+    open_shop, plan_walk, policy_from_fallback, prepare_segment, reach_cell, reach_map,
+    read_party_health, read_party_levels, recovery_warning, resolve_shop_reference, resolve_target,
+    run_growth, run_segment, run_station, settle_battle_before_stop, settle_scene, should_retry,
+    skipped, station_label, wait_for_step_event, walk_with_battles, with_segment,
 };

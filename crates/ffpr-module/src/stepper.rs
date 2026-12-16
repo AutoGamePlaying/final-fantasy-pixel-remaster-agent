@@ -32,7 +32,7 @@ use tokio_util::sync::CancellationToken;
 use crate::chapter_exec::{
     ActiveExecuteMode, ChapterExecutionOptions, ChapterRuntimeAssembly, ChapterRuntimeFactory,
     ChapterWarnFn, LoadCurrentChapterPlanOptions, OnRunEventFn, load_current_chapter_plan,
-    resumable_progress_for_plan, run_chapter_execution,
+    resumable_progress_for_plan, run_chapter_execution_with_agp_run,
 };
 use crate::local_exec::run_local_future;
 use crate::planning::js_trim;
@@ -84,12 +84,16 @@ pub struct ChapterStepValue {
 /// Execution summary merged into AGP's `session/end` report when `run_chapter_step` was invoked.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ExecutionSessionSummary {
+    pub chapter: Option<i64>,
     pub done: bool,
     pub blocked: bool,
     pub summary: String,
     pub stations_done: usize,
     pub stations_total: usize,
     pub segments_done: usize,
+    /// Number of distinct stations executed during this session (0 when the stepper only observed
+    /// an earlier already-completed chapter).
+    pub stations_executed: usize,
 }
 
 /// Configuration options for [`ChapterStepper`].
@@ -105,6 +109,8 @@ pub struct ChapterStepperOptions {
     pub assembly: Option<ChapterRuntimeAssembly>,
     /// Resume at this zero-based station even when progress says done (like `--from`).
     pub from: Option<ResumePosition>,
+    /// Optional AGP session run ID forwarded to `run-<game>.jsonl` as `agpRun`.
+    pub agp_run: Option<String>,
     pub now: Option<ChapterNowFn>,
     pub warn: Option<ChapterWarnFn>,
 }
@@ -159,6 +165,7 @@ struct StepperState {
     current_at: Option<GatePosition>,
     last_observed: Option<ObservedStation>,
     done_keys: HashSet<String>,
+    executed_stations: HashSet<(usize, usize)>,
 }
 
 fn action_label(action: &str) -> &str {
@@ -374,6 +381,7 @@ fn observe_event(state: &mut StepperState, event: &RunEventInput) {
             .clone()
             .or_else(|| event.result.map(|res| res.as_str().to_owned()))
             .unwrap_or_else(|| "done".to_owned());
+        state.executed_stations.insert((segment, station));
         if status == "done" {
             state.done_keys.insert(format!("{segment}:{station}"));
         }
@@ -392,6 +400,7 @@ fn observe_event(state: &mut StepperState, event: &RunEventInput) {
         return;
     }
     if event.event_type == RunEventType::Fallback && event.kind.as_deref() == Some("skip") {
+        state.executed_stations.insert((segment, station));
         let prev_do = state
             .last_observed
             .as_ref()
@@ -558,6 +567,7 @@ pub struct ChapterStepper {
     runtime: Option<ChapterRuntimeFactory>,
     assembly: Option<ChapterRuntimeAssembly>,
     from: Option<ResumePosition>,
+    agp_run: Option<String>,
     now: ChapterNowFn,
     warn: Option<ChapterWarnFn>,
     shared: Arc<Mutex<StepperState>>,
@@ -580,6 +590,7 @@ impl ChapterStepper {
             runtime: options.runtime,
             assembly: options.assembly,
             from: options.from,
+            agp_run: options.agp_run,
             now: options
                 .now
                 .unwrap_or_else(|| Arc::new(OffsetDateTime::now_utc)),
@@ -651,6 +662,7 @@ impl ChapterStepper {
     pub fn session_summary(&self) -> ExecutionSessionSummary {
         let state = self.shared.lock().unwrap_or_else(PoisonError::into_inner);
         let metrics = metrics_of_progress(state.latest_progress.as_ref(), state.plan.as_ref());
+        let stations_executed = state.executed_stations.len();
         let chapter = state
             .plan
             .as_ref()
@@ -670,32 +682,38 @@ impl ChapterStepper {
                         ),
                     };
                     return ExecutionSessionSummary {
+                        chapter,
                         done: true,
                         blocked: false,
                         summary,
                         stations_done: metrics.stations_done,
                         stations_total: metrics.stations_total,
                         segments_done: metrics.segments_done,
+                        stations_executed,
                     };
                 }
                 ChapterStepState::Blocked => {
                     return ExecutionSessionSummary {
+                        chapter,
                         done: false,
                         blocked: true,
                         summary: terminal.summary.clone(),
                         stations_done: metrics.stations_done,
                         stations_total: metrics.stations_total,
                         segments_done: metrics.segments_done,
+                        stations_executed,
                     };
                 }
                 ChapterStepState::Failed => {
                     return ExecutionSessionSummary {
+                        chapter,
                         done: false,
                         blocked: false,
                         summary: terminal.summary.clone(),
                         stations_done: metrics.stations_done,
                         stations_total: metrics.stations_total,
                         segments_done: metrics.segments_done,
+                        stations_executed,
                     };
                 }
                 ChapterStepState::Running => {}
@@ -709,12 +727,14 @@ impl ChapterStepper {
             ),
         };
         ExecutionSessionSummary {
+            chapter,
             done: false,
             blocked: false,
             summary,
             stations_done: metrics.stations_done,
             stations_total: metrics.stations_total,
             segments_done: metrics.segments_done,
+            stations_executed,
         }
     }
 
@@ -887,6 +907,7 @@ impl ChapterStepper {
         let runtime = self.runtime.clone();
         let assembly = self.assembly.clone();
         let from = self.from;
+        let agp_run = self.agp_run.clone();
         let now = Arc::clone(&self.now);
         let warn = self.warn.clone();
         let shared = Arc::clone(&self.shared);
@@ -963,23 +984,26 @@ impl ChapterStepper {
 
             let plan_for_exec = plan.clone();
             let outcome = run_local_future(session_abort, "章执行", move |cancel| async move {
-                run_chapter_execution(ChapterExecutionOptions {
-                    game,
-                    execute,
-                    plan: &plan_for_exec,
-                    progress: progress.as_ref(),
-                    signal: &cancel,
-                    env: Some(env),
-                    progress_path: Some(progress_path),
-                    log_file: None,
-                    runtime,
-                    assembly,
-                    before_station: Some(before_station),
-                    from,
-                    on_event: Some(on_event),
-                    now: Some(now),
-                    warn,
-                })
+                run_chapter_execution_with_agp_run(
+                    ChapterExecutionOptions {
+                        game,
+                        execute,
+                        plan: &plan_for_exec,
+                        progress: progress.as_ref(),
+                        signal: &cancel,
+                        env: Some(env),
+                        progress_path: Some(progress_path),
+                        log_file: None,
+                        runtime,
+                        assembly,
+                        before_station: Some(before_station),
+                        from,
+                        on_event: Some(on_event),
+                        now: Some(now),
+                        warn,
+                    },
+                    agp_run,
+                )
                 .await
                 .map_err(|error| error.to_string())
             })

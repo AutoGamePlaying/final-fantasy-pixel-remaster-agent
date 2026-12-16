@@ -14,6 +14,7 @@ use ffpr_skills::move_::{MoveSession, create_move_session};
 use crate::log::RunLogSink;
 use crate::plan::SegmentPlan;
 
+use super::observe::FailureStateCapture;
 use super::policy::DEFAULT_STATION_POLICY;
 use super::types::{RunnerContext, SayFn, StationContext, StationPolicy};
 
@@ -27,6 +28,8 @@ pub struct RunnerContextInput<'a> {
     pub battles: Option<&'a BattleLog>,
     pub chapter: Option<i64>,
     pub say: Option<SayFn>,
+    /// Live-only failure-state capture configuration (`None` in sim mode).
+    pub failure_state: Option<FailureStateCapture>,
 }
 
 impl<'a> RunnerContextInput<'a> {
@@ -42,6 +45,7 @@ impl<'a> RunnerContextInput<'a> {
             battles: None,
             chapter: None,
             say: None,
+            failure_state: None,
         }
     }
 }
@@ -62,6 +66,7 @@ pub fn create_runner_context<'a>(input: RunnerContextInput<'a>) -> RunnerContext
         battles: input.battles,
         chapter: input.chapter,
         say: input.say,
+        failure_state: input.failure_state,
     }
 }
 

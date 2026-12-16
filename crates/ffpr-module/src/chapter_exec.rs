@@ -30,7 +30,8 @@ use ffpr_io::live::{BridgeLink, BridgeLoadOptions, LiveGameIO};
 use ffpr_io::sim::GameState;
 use ffpr_runner::{
     ChapterBeforeStationHook, ChapterBlocked, ChapterNowFn, ChapterOptions, ChapterPlan,
-    ChapterProgress, ChapterRunResult, ChapterRunStatus, ProgressStartOptions, ResumePosition,
+    ChapterProgress, ChapterRunResult, ChapterRunStatus, DEFAULT_FAILURE_STATE_TIMEOUT,
+    FailureStateCapture, ProgressStartOptions, RecentInputRecord, RecentInputsFn, ResumePosition,
     RunEventInput, RunLogSink, RunLogger, RunLoggerOptions, RunnerContextInput, StationPolicy,
     abort_chapter, block_chapter, chapter_plan_path, chapter_progress_path,
     compare_progress_to_plan, create_runner_context, execute_chapter, format_iso_millis,
@@ -438,6 +439,15 @@ impl RunLogSink for ForwardingLogSink<'_> {
 pub async fn run_chapter_execution(
     options: ChapterExecutionOptions<'_>,
 ) -> anyhow::Result<ChapterRunResult> {
+    run_chapter_execution_with_agp_run(options, None).await
+}
+
+/// Same as [`run_chapter_execution`], attaching an optional AGP session run ID (`agpRun`) to
+/// every line written to the structured execution log.
+pub async fn run_chapter_execution_with_agp_run(
+    options: ChapterExecutionOptions<'_>,
+    agp_run: Option<String>,
+) -> anyhow::Result<ChapterRunResult> {
     let env = options.env.unwrap_or_else(Env::process);
     let assembly = options
         .assembly
@@ -482,7 +492,8 @@ pub async fn run_chapter_execution(
         section: None,
         now: Some(Box::new(move || logger_now())),
         warn: Some(Box::new(move |message: &str| logger_warn(message))),
-    });
+    })
+    .with_agp_run(agp_run);
 
     let exec_result = {
         let forwarding = options.on_event.as_ref().map(|on_event| ForwardingLogSink {
@@ -502,6 +513,26 @@ pub async fn run_chapter_execution(
         });
         context_input.chapter = Some(options.plan.chapter);
         context_input.graph = runtime.graph.as_ref();
+        // 12-16 (task 182): only live execution attaches read-only game state snapshots on
+        // failed/blocked events; simulated execution omits `state` to keep sim logs clean.
+        if options.execute == ActiveExecuteMode::Live {
+            let recent_inputs = runtime.bridge_link.as_ref().map(|link| {
+                let link = Arc::clone(link);
+                Arc::new(move || {
+                    link.recent_inputs()
+                        .into_iter()
+                        .map(|entry| RecentInputRecord {
+                            key: entry.key,
+                            at: entry.at,
+                        })
+                        .collect()
+                }) as RecentInputsFn
+            });
+            context_input.failure_state = Some(FailureStateCapture {
+                timeout: DEFAULT_FAILURE_STATE_TIMEOUT,
+                recent_inputs,
+            });
+        }
         let context = create_runner_context(context_input);
 
         execute_chapter(
@@ -1113,5 +1144,167 @@ mod tests {
         assert!(aborted.blocked.is_none());
         assert!(aborted.resumed);
         assert_eq!(aborted.progress.status, ChapterProgressStatus::Aborted);
+    }
+
+    #[tokio::test]
+    async fn live_failure_writes_state_and_agp_run_while_sim_failure_omits_state() {
+        let (_dir, env) = make_deps_env("live-vs-sim-state");
+        let data = load_game_data("ff5", &env).expect("fixture game data");
+        let graph = load_flag_graph("ff5", &env).expect("fixture flag graph");
+        let mut broken_plan = two_segment_plan();
+        broken_plan.segments[0].stations = vec![PlanStation {
+            index: 0,
+            target: StationTarget::Map(ffpr_runner::MapReference {
+                map_id: 9999,
+                name: Some("不存在的地图".to_owned()),
+            }),
+            do_action: PlanStationAction::Move,
+            why: None,
+            choose: None,
+            until: None,
+            items: None,
+            optional: None,
+            book: None,
+        }];
+        broken_plan.segments.truncate(1);
+        broken_plan.fallback.retries = 0;
+
+        let cancel = CancellationToken::new();
+        let opened = open_sim_game(OpenSimGameOptions {
+            game: "ff5".to_owned(),
+            data: Arc::clone(&data),
+            graph: Some(graph.clone()),
+            signal: Some(cancel.clone()),
+            state: None,
+            start: None,
+            encounters: Some(0.0),
+            milliseconds_per_cell: Some(0.0),
+            seed: Some(1.0),
+            env: Some(env.clone()),
+        })
+        .await
+        .expect("open sim game");
+        let shared_io: Arc<dyn ffpr_io::GameIO> = Arc::new(opened.io);
+
+        // 1. Live mode with agp_run -> writes `agpRun` on every line AND `state` on failed
+        //    `station.end` and `blocked`.
+        let live_io = Arc::clone(&shared_io);
+        let live_data = Arc::clone(&data);
+        let live_graph = graph.clone();
+        let live_res = super::run_chapter_execution_with_agp_run(
+            ChapterExecutionOptions {
+                game: "ff5".to_owned(),
+                execute: ActiveExecuteMode::Live,
+                plan: &broken_plan,
+                progress: None,
+                signal: &cancel,
+                env: Some(env.clone()),
+                progress_path: Some(
+                    env.get("FFPR_DEPS")
+                        .map(PathBuf::from)
+                        .expect("deps")
+                        .join("run/live-prog.json"),
+                ),
+                log_file: None,
+                runtime: Some(Arc::new(move |_| {
+                    let io = Arc::clone(&live_io);
+                    let data = Arc::clone(&live_data);
+                    let graph = live_graph.clone();
+                    Box::pin(async move {
+                        Ok(ChapterRuntime {
+                            io,
+                            data,
+                            graph: Some(graph),
+                            state: None,
+                            bridge_link: None,
+                        })
+                    })
+                })),
+                assembly: None,
+                before_station: None,
+                from: None,
+                on_event: None,
+                now: None,
+                warn: None,
+            },
+            Some("agp-live-run-99".to_owned()),
+        )
+        .await
+        .expect("live failure run");
+        assert_eq!(live_res.status, ChapterRunStatus::Blocked);
+        let live_events = read_run_events(run_file("ff5", &env))
+            .await
+            .expect("read live run log");
+        assert!(!live_events.is_empty());
+        assert!(
+            live_events
+                .iter()
+                .all(|event| event.agp_run.as_deref() == Some("agp-live-run-99"))
+        );
+        let live_end = live_events
+            .iter()
+            .find(|event| event.event_type == RunEventType::StationEnd)
+            .expect("live station.end");
+        assert!(
+            live_end.state.is_some(),
+            "live failed station.end must include state"
+        );
+        let live_blocked = live_events
+            .iter()
+            .find(|event| event.event_type == RunEventType::Blocked)
+            .expect("live blocked");
+        assert!(
+            live_blocked.state.is_some(),
+            "live blocked must include state"
+        );
+
+        // 2. Sim mode without agp_run -> omits both `agpRun` and `state`.
+        let sim_io = Arc::clone(&shared_io);
+        let sim_data = Arc::clone(&data);
+        let sim_graph = graph;
+        let sim_res = run_chapter_execution(ChapterExecutionOptions {
+            game: "ff5".to_owned(),
+            execute: ActiveExecuteMode::Sim,
+            plan: &broken_plan,
+            progress: None,
+            signal: &cancel,
+            env: Some(env.clone()),
+            progress_path: Some(
+                env.get("FFPR_DEPS")
+                    .map(PathBuf::from)
+                    .expect("deps")
+                    .join("run/sim-prog.json"),
+            ),
+            log_file: None,
+            runtime: Some(Arc::new(move |_| {
+                let io = Arc::clone(&sim_io);
+                let data = Arc::clone(&sim_data);
+                let graph = sim_graph.clone();
+                Box::pin(async move {
+                    Ok(ChapterRuntime {
+                        io,
+                        data,
+                        graph: Some(graph),
+                        state: None,
+                        bridge_link: None,
+                    })
+                })
+            })),
+            assembly: None,
+            before_station: None,
+            from: None,
+            on_event: None,
+            now: None,
+            warn: None,
+        })
+        .await
+        .expect("sim failure run");
+        assert_eq!(sim_res.status, ChapterRunStatus::Blocked);
+        let sim_events = read_run_events(preflight_run_file("ff5", &env))
+            .await
+            .expect("read sim log");
+        assert!(!sim_events.is_empty());
+        assert!(sim_events.iter().all(|event| event.agp_run.is_none()));
+        assert!(sim_events.iter().all(|event| event.state.is_none()));
     }
 }

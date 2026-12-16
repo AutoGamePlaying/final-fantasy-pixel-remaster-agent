@@ -24,8 +24,10 @@ use serde::{Serialize, Serializer};
 use serde_json::value::RawValue;
 use thiserror::Error;
 
-use crate::log::RunLogSink;
+use crate::log::{FailureGameState, RunLogSink};
 use crate::plan::{ChapterFallback, PlanStation, SegmentPlan};
+
+use super::observe::{FailureStateCapture, capture_failure_state};
 
 pub(crate) fn serialize_js_f64<S: Serializer>(
     value: &f64,
@@ -421,6 +423,20 @@ pub struct RunnerContext<'a> {
     pub session: Arc<Mutex<MoveSession>>,
     pub chapter: Option<i64>,
     pub say: Option<SayFn>,
+    /// Live-only failure-state capture configuration (`None` in sim mode).
+    pub failure_state: Option<FailureStateCapture>,
+}
+
+impl RunnerContext<'_> {
+    /// Captures a read-only live game state snapshot when failure-state capture is enabled.
+    /// Returns `None` in simulated runs and never fails or alters station outcomes.
+    pub async fn capture_failure_state(
+        &self,
+        cancel: &tokio_util::sync::CancellationToken,
+    ) -> Option<FailureGameState> {
+        let config = self.failure_state.as_ref()?;
+        Some(capture_failure_state(self.io, config, cancel).await)
+    }
 }
 
 #[derive(Clone)]

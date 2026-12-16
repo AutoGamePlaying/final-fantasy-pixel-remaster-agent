@@ -805,6 +805,8 @@ impl FinishContext<'_> {
         if status == ChapterRunStatus::Blocked
             && let Some(ref blocked_row) = final_blocked
         {
+            let failure_state =
+                Box::pin(self.chapter_context.capture_failure_state(self.cancel)).await;
             let mut event = RunEventInput::new(RunEventType::Blocked);
             event.chapter = Some(self.plan.chapter);
             event.segment = Some(blocked_row.segment as i64);
@@ -812,6 +814,7 @@ impl FinishContext<'_> {
             event.station = blocked_row.station.map(|value| value as i64);
             event.reason = Some(blocked_row.reason.clone());
             event.note = Some(final_detail.clone());
+            event.state = failure_state;
             self.tracker.record(event);
         }
         let end_segment = final_blocked
@@ -1024,6 +1027,7 @@ pub async fn execute_chapter(
         session: Arc::clone(&context.session),
         chapter: Some(plan.chapter),
         say: options.say.or_else(|| context.say.clone()),
+        failure_state: context.failure_state.clone(),
     };
     let started_ms = context.io.now();
     let mut start_event = RunEventInput::new(RunEventType::RunStart);
@@ -2498,5 +2502,226 @@ mod tests {
             blocked_at > battle_at,
             "battle_at={battle_at:?}, blocked_at={blocked_at:?}"
         );
+    }
+
+    #[tokio::test]
+    async fn live_failure_state_is_recorded_on_failed_station_end_and_blocked_events() {
+        ensure_chapter_process_env();
+        let cancel = CancellationToken::new();
+        let game = create_chapter_game(ChapterGameOptions {
+            start: Some(ChapterStart {
+                map_id: 12,
+                cell: [3, 1],
+                facing: Some(Facing::Right),
+            }),
+            ..Default::default()
+        })
+        .expect("chapter game");
+
+        let mut plan = chapter(vec![segment(
+            0,
+            "失败态测试",
+            vec![station(
+                0,
+                PlanStationAction::Move,
+                StationTarget::Map(MapReference {
+                    map_id: 999,
+                    name: None,
+                }),
+            )],
+        )]);
+        plan.fallback = fallback(Some(ChapterFallback {
+            retries: 0,
+            ..fallback(None)
+        }));
+
+        let log = crate::testing::station_helpers::MemoryLog::new();
+        let graph = game
+            .graph
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone();
+        let mut input = crate::station::RunnerContextInput::new(&game.io, game.data.as_ref(), &log);
+        input.chapter = Some(1);
+        input.graph = Some(&graph);
+        input.failure_state = Some(crate::station::FailureStateCapture {
+            timeout: std::time::Duration::from_secs(3),
+            recent_inputs: Some(Arc::new(|| {
+                vec![crate::log::RecentInputRecord {
+                    key: "Right".to_owned(),
+                    at: "2026-12-16T12:00:00.000Z".to_owned(),
+                }]
+            })),
+        });
+        let context = crate::station::create_runner_context(input);
+        let dir =
+            std::env::temp_dir().join(format!("ffpr-chapter-failure-state-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let progress_path = dir.join("chapter-progress.json");
+
+        let result = super::execute_chapter(
+            &context,
+            &plan,
+            None,
+            ChapterOptions {
+                progress_path: Some(progress_path),
+                ..ChapterOptions::default()
+            },
+            &cancel,
+        )
+        .await
+        .expect("chapter run");
+        let _ = std::fs::remove_dir_all(&dir);
+
+        assert_eq!(result.status, ChapterRunStatus::Blocked);
+        let station_ends = log.by_type(RunEventType::StationEnd);
+        assert_eq!(station_ends.len(), 1);
+        assert_eq!(
+            station_ends[0].result,
+            Some(crate::log::RunStationResult::Failed)
+        );
+        let station_state = station_ends[0].state.as_ref().expect("station.end state");
+        assert_eq!(station_state.screen.as_deref(), Some("free"));
+        assert_eq!(station_state.map.as_ref().and_then(|m| m.id), Some(12));
+        assert_eq!(
+            station_state.map.as_ref().and_then(|m| m.cell),
+            Some([3, 1])
+        );
+        assert_eq!(
+            station_state.map.as_ref().and_then(|m| m.facing.as_deref()),
+            Some("Right")
+        );
+        assert!(station_state.party.is_some());
+        assert!(station_state.items.is_some());
+        assert_eq!(station_state.recent_inputs.as_ref().map(Vec::len), Some(1));
+        assert_eq!(station_state.error, None);
+
+        let blocked = log.by_type(RunEventType::Blocked);
+        assert_eq!(blocked.len(), 1);
+        let blocked_state = blocked[0].state.as_ref().expect("blocked state");
+        assert_eq!(blocked_state.screen.as_deref(), Some("free"));
+        assert_eq!(blocked_state.map.as_ref().and_then(|m| m.id), Some(12));
+        assert!(blocked_state.party.is_some());
+        assert!(blocked_state.items.is_some());
+        assert_eq!(blocked_state.recent_inputs.as_ref().map(Vec::len), Some(1));
+    }
+
+    #[tokio::test]
+    async fn failure_state_read_error_or_timeout_preserves_station_result_and_records_error() {
+        struct FailingReadIo<'a> {
+            inner: &'a ChapterFakeIo,
+            delay_sample: std::time::Duration,
+        }
+
+        #[async_trait]
+        impl GameIO for FailingReadIo<'_> {
+            async fn send(
+                &self,
+                op: &str,
+                fields: Option<Fields>,
+                wait_ms: Option<u64>,
+                cancel: &CancellationToken,
+            ) -> Result<Reply, GameIoError> {
+                if op == "pos" {
+                    return Err(GameIoError::new("桥插件离线"));
+                }
+                self.inner.send(op, fields, wait_ms, cancel).await
+            }
+
+            async fn query(
+                &self,
+                query: &str,
+                fields: Option<Fields>,
+                cancel: &CancellationToken,
+            ) -> Result<Reply, GameIoError> {
+                if query == "sample" && !self.delay_sample.is_zero() {
+                    tokio::select! {
+                        _ = cancel.cancelled() => return Err(GameIoError::new("操作已取消")),
+                        _ = tokio::time::sleep(self.delay_sample) => {}
+                    }
+                }
+                if query == "items" {
+                    return Err(GameIoError::new("背包不可读"));
+                }
+                self.inner.query(query, fields, cancel).await
+            }
+
+            async fn run_ps(
+                &self,
+                script: &str,
+                cancel: &CancellationToken,
+            ) -> Result<String, GameIoError> {
+                self.inner.run_ps(script, cancel).await
+            }
+
+            async fn sleep(&self, ms: u64, cancel: &CancellationToken) -> Result<(), GameIoError> {
+                self.inner.sleep(ms, cancel).await
+            }
+
+            fn now(&self) -> f64 {
+                self.inner.now()
+            }
+        }
+
+        ensure_chapter_process_env();
+        let cancel = CancellationToken::new();
+        let game = create_chapter_game(ChapterGameOptions::default()).expect("chapter game");
+        let bad_io = FailingReadIo {
+            inner: &game.io,
+            delay_sample: std::time::Duration::from_secs(5),
+        };
+        let log = crate::testing::station_helpers::MemoryLog::new();
+        let graph = game
+            .graph
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone();
+        let mut input = crate::station::RunnerContextInput::new(&bad_io, game.data.as_ref(), &log);
+        input.chapter = Some(1);
+        input.graph = Some(&graph);
+        input.failure_state = Some(crate::station::FailureStateCapture {
+            timeout: std::time::Duration::from_millis(80),
+            recent_inputs: None,
+        });
+        let context = crate::station::create_runner_context(input);
+        let station_ctx = crate::station::with_segment(
+            &context,
+            segment(
+                0,
+                "超时测试",
+                vec![station(
+                    0,
+                    PlanStationAction::Move,
+                    StationTarget::Map(MapReference {
+                        map_id: 999,
+                        name: None,
+                    }),
+                )],
+            ),
+        );
+        let plan_station = station_ctx.segment.stations[0].clone();
+        let outcome = crate::station::run_station(
+            &station_ctx,
+            &plan_station,
+            crate::station::StationRunOptions::default(),
+            &cancel,
+        )
+        .await
+        .expect("run_station must not fail when state capture fails");
+        match outcome {
+            crate::station::StationOutcome::Failed(ref failed) => {
+                assert_eq!(
+                    failed.reason,
+                    crate::station::StationFailureReason::TargetUnresolved
+                );
+            }
+            other => panic!("expected TargetUnresolved failure, got {other:?}"),
+        }
+        let ends = log.by_type(RunEventType::StationEnd);
+        assert_eq!(ends.len(), 1);
+        let state = ends[0].state.as_ref().expect("state must still be written");
+        let err = state.error.as_deref().expect("state.error must be set");
+        assert!(err.contains("桥插件离线"), "{err}");
+        assert!(err.contains("超时"), "{err}");
     }
 }

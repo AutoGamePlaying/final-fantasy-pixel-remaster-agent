@@ -13,7 +13,7 @@ use serde_json::{Map, Value};
 use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
 
-use super::bridge::BridgeLink;
+use super::bridge::{BridgeLink, RecentInput};
 use super::launch::find_game_dir;
 use super::pilot::Pilot;
 use crate::types::{Fields, GameIO, GameIoError, Reply};
@@ -64,6 +64,11 @@ impl LiveGameIO {
     pub fn with_probe_dir(mut self, probe_dir: impl Into<PathBuf>) -> Self {
         self.pilot.set_probe_dir(probe_dir.into());
         self
+    }
+
+    /// Returns up to 30 most recent virtual-gamepad inputs sent through this live IO.
+    pub fn recent_inputs(&self) -> Vec<RecentInput> {
+        self.link.recent_inputs()
     }
 
     async fn send_walkpath(
@@ -836,6 +841,54 @@ mod tests {
         );
         assert!(server.commands().is_empty());
         assert!(server.queries().is_empty());
+        link.close();
+        server.stop().await;
+    }
+
+    #[tokio::test]
+    async fn live_io_records_recent_virtual_gamepad_inputs_capped_at_30() {
+        let mut server = FakeBridge::new("test-token");
+        server.start().await;
+        server.set_command_reply_factory(|request| {
+            reply_with_id(request, json!({"ok": true, "sent": 1}))
+        });
+        let link = Arc::new(make_link(&server, None).await);
+        let io = LiveGameIO::new(Arc::clone(&link), "ff5").expect("live io");
+        let cancel = CancellationToken::new();
+
+        // Send 35 key presses, one hold, and one stop -> 37 total inputs, ring retains latest 30.
+        let keys: Vec<String> = (0..35).map(|i| format!("Key{i}")).collect();
+        io.send("keys", Some(fields(json!({"keys": keys}))), None, &cancel)
+            .await
+            .expect("keys");
+        io.send(
+            "hold",
+            Some(fields(json!({"key": "PadL1", "down": true, "ms": 500}))),
+            None,
+            &cancel,
+        )
+        .await
+        .expect("hold");
+        io.send("stop", None, None, &cancel).await.expect("stop");
+        // Non-input status command must not enter the input history.
+        io.send("status", None, None, &cancel)
+            .await
+            .expect("status");
+
+        let history = io.recent_inputs();
+        assert_eq!(history.len(), 30);
+        assert_eq!(history[0].key, "Key7");
+        assert_eq!(history[27].key, "Key34");
+        assert_eq!(history[28].key, "PadL1:down");
+        assert_eq!(history[29].key, "stop");
+        for item in &history {
+            assert!(
+                item.at.ends_with('Z') && item.at.len() == 24,
+                "invalid ISO timestamp: {}",
+                item.at
+            );
+        }
+        assert_eq!(link.recent_inputs(), history);
         link.close();
         server.stop().await;
     }

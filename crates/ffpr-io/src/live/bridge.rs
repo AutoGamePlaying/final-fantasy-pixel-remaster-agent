@@ -6,16 +6,17 @@
 //! (FF5 `47800`, FFN `4780N`), and the Bearer token stays private inside this module and never
 //! appears in error messages, logs, or `Debug` output.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::fmt;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex as StdMutex};
-use std::time::Duration;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use ffpr_data::shared::{Env, Json, UnknownGame, by_key};
 use futures_util::{SinkExt, StreamExt};
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use thiserror::Error;
 use tokio::sync::{Mutex as AsyncMutex, mpsc, oneshot};
@@ -252,6 +253,128 @@ impl AskState {
     }
 }
 
+/// Maximum number of recent virtual-gamepad inputs retained per live bridge link.
+pub const RECENT_INPUT_LIMIT: usize = 30;
+
+/// One virtual-gamepad input sent to the live bridge plugin.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RecentInput {
+    pub key: String,
+    pub at: String,
+}
+
+/// Fixed-capacity ring buffer recording recent virtual-gamepad inputs without altering behavior.
+#[derive(Debug, Default)]
+pub struct RecentInputBuffer {
+    entries: StdMutex<VecDeque<RecentInput>>,
+}
+
+impl RecentInputBuffer {
+    /// Creates an empty ring buffer capped at [`RECENT_INPUT_LIMIT`] entries.
+    pub fn new() -> Self {
+        Self {
+            entries: StdMutex::new(VecDeque::with_capacity(RECENT_INPUT_LIMIT)),
+        }
+    }
+
+    /// Appends one input entry, evicting the oldest entry once [`RECENT_INPUT_LIMIT`] is reached.
+    pub fn push(&self, key: impl Into<String>, at: impl Into<String>) {
+        let mut entries = self.entries.lock().unwrap_or_else(|err| err.into_inner());
+        if entries.len() >= RECENT_INPUT_LIMIT {
+            entries.pop_front();
+        }
+        entries.push_back(RecentInput {
+            key: key.into(),
+            at: at.into(),
+        });
+    }
+
+    /// Returns a chronological snapshot of the retained inputs (at most [`RECENT_INPUT_LIMIT`]).
+    pub fn snapshot(&self) -> Vec<RecentInput> {
+        self.entries
+            .lock()
+            .unwrap_or_else(|err| err.into_inner())
+            .iter()
+            .cloned()
+            .collect()
+    }
+
+    /// Records virtual-gamepad inputs from one `/v1/command` request (`keys`, `hold`, `stop`).
+    pub fn record_command(&self, op: &str, fields: &Json) {
+        let at = format_utc_millis_now();
+        match op {
+            "keys" => match fields.get("keys") {
+                Some(Value::Array(items)) => {
+                    for item in items {
+                        if let Some(key) = item.as_str() {
+                            self.push(key, at.clone());
+                        }
+                    }
+                }
+                Some(Value::String(key)) => {
+                    self.push(key, at);
+                }
+                _ => {}
+            },
+            "hold" => {
+                if let Some(key) = fields.get("key").and_then(Value::as_str) {
+                    let down = fields.get("down") == Some(&Value::Bool(true));
+                    let label = if down {
+                        format!("{key}:down")
+                    } else {
+                        format!("{key}:up")
+                    };
+                    self.push(label, at);
+                }
+            }
+            "stop" => {
+                self.push("stop", at);
+            }
+            // The bridge walks the path itself with the virtual gamepad; record it as one entry.
+            "walkpath" => {
+                let steps = fields
+                    .get("path")
+                    .and_then(Value::as_array)
+                    .map_or(0, Vec::len);
+                self.push(format!("walkpath:{steps}"), at);
+            }
+            _ => {}
+        }
+    }
+}
+
+fn format_utc_millis_now() -> String {
+    let since_epoch = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or(Duration::ZERO);
+    format_utc_millis(since_epoch)
+}
+
+fn format_utc_millis(duration_since_epoch: Duration) -> String {
+    let total_secs = duration_since_epoch.as_secs();
+    let millis = duration_since_epoch.subsec_millis();
+    let days = (total_secs / 86_400) as i64;
+    let secs_of_day = total_secs % 86_400;
+    let hour = secs_of_day / 3_600;
+    let minute = (secs_of_day % 3_600) / 60;
+    let second = secs_of_day % 60;
+
+    // Howard Hinnant's civil-from-days algorithm (days since 1970-01-01).
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097) as u64;
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    let y = yoe as i64 + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = doy - (153 * mp + 2) / 5 + 1;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 };
+    let year = y + i64::from(month <= 2);
+
+    format!("{year:04}-{month:02}-{day:02}T{hour:02}:{minute:02}:{second:02}.{millis:03}Z")
+}
+
 /// Loopback client for the game's bridge plugin (`/v1/health`, `/v1/query`, `/v1/command`, and
 /// `/v1/stream`).
 pub struct BridgeLink {
@@ -263,6 +386,8 @@ pub struct BridgeLink {
     ask_lock: AsyncMutex<AskState>,
     /// Mirror of active socket shutdown tokens so [`BridgeLink::close`] stays synchronous.
     shutdown_handles: StdMutex<HashMap<String, CancellationToken>>,
+    /// Fixed-length history of the most recent virtual-gamepad inputs sent through this link.
+    recent_inputs: RecentInputBuffer,
 }
 
 impl fmt::Debug for BridgeLink {
@@ -288,6 +413,7 @@ impl BridgeLink {
             http: StdMutex::new(None),
             ask_lock: AsyncMutex::new(AskState::new()),
             shutdown_handles: StdMutex::new(HashMap::new()),
+            recent_inputs: RecentInputBuffer::new(),
         }
     }
 
@@ -347,7 +473,7 @@ impl BridgeLink {
         fields: &Json,
         cancel: &CancellationToken,
     ) -> Result<Json, LinkError> {
-        self.ask("/v1/command", op, fields, self.query_timeout, cancel)
+        self.command_with_timeout(op, fields, self.query_timeout, cancel)
             .await
     }
 
@@ -359,7 +485,14 @@ impl BridgeLink {
         timeout: Duration,
         cancel: &CancellationToken,
     ) -> Result<Json, LinkError> {
+        self.recent_inputs.record_command(op, fields);
         self.ask("/v1/command", op, fields, timeout, cancel).await
+    }
+
+    /// Returns up to [`RECENT_INPUT_LIMIT`] (30) most recent virtual-gamepad inputs sent through
+    /// this link, oldest first.
+    pub fn recent_inputs(&self) -> Vec<RecentInput> {
+        self.recent_inputs.snapshot()
     }
 
     /// Opens `/v1/stream` and returns a handle yielding the `hello` record first and every later
@@ -2583,5 +2716,70 @@ pub(crate) mod fake {
         assert!(!sanitized.contains("my-secret-token"));
         assert!(sanitized.contains("[REDACTED]"));
         assert!(!format!("{token:?}").contains("my-secret-token"));
+    }
+
+    #[test]
+    fn recent_input_buffer_keeps_at_most_30_entries_in_order() {
+        let buffer = super::RecentInputBuffer::new();
+        for index in 0..45 {
+            buffer.push(
+                format!("Key{index}"),
+                format!("2026-12-16T00:00:{index:02}.000Z"),
+            );
+        }
+        let entries = buffer.snapshot();
+        assert_eq!(entries.len(), super::RECENT_INPUT_LIMIT);
+        assert_eq!(entries.len(), 30);
+        assert_eq!(entries.first().expect("first").key, "Key15");
+        assert_eq!(entries.last().expect("last").key, "Key44");
+    }
+
+    #[test]
+    fn recent_input_buffer_records_gamepad_commands_and_ignores_others() {
+        fn object(value: Value) -> super::Json {
+            match value {
+                Value::Object(map) => map,
+                _ => super::Json::new(),
+            }
+        }
+        let buffer = super::RecentInputBuffer::new();
+        buffer.record_command(
+            "keys",
+            &object(serde_json::json!({"keys": ["Up", "Confirm"]})),
+        );
+        buffer.record_command(
+            "hold",
+            &object(serde_json::json!({"key": "Left", "down": true})),
+        );
+        buffer.record_command(
+            "walkpath",
+            &object(serde_json::json!({"path": [[1, 2], [1, 3], [1, 4]]})),
+        );
+        buffer.record_command("status", &object(serde_json::json!({})));
+        buffer.record_command("stop", &object(serde_json::json!({})));
+        let keys: Vec<String> = buffer
+            .snapshot()
+            .into_iter()
+            .map(|entry| entry.key)
+            .collect();
+        assert_eq!(keys, ["Up", "Confirm", "Left:down", "walkpath:3", "stop"]);
+    }
+
+    #[test]
+    fn format_utc_millis_handles_epoch_leap_day_and_regular_dates() {
+        assert_eq!(
+            super::format_utc_millis(Duration::from_millis(0)),
+            "1970-01-01T00:00:00.000Z"
+        );
+        // 2024-02-29T12:34:56.789Z = 1709210096.789s
+        assert_eq!(
+            super::format_utc_millis(Duration::from_millis(1_709_210_096_789)),
+            "2024-02-29T12:34:56.789Z"
+        );
+        // 2026-12-16T03:09:47.123Z = 1797390587.123s
+        assert_eq!(
+            super::format_utc_millis(Duration::from_millis(1_797_390_587_123)),
+            "2026-12-16T03:09:47.123Z"
+        );
     }
 }

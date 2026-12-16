@@ -3361,7 +3361,17 @@ pub async fn run_station(
     let evidence_rows: Vec<String> = outcome_evidence(&outcome)
         .map(|rows| rows.iter().map(|row| row.detail.clone()).collect())
         .unwrap_or_default();
+    let is_failed_or_blocked =
+        matches!(result, RunStationResult::Failed | RunStationResult::Blocked);
     let levels_after = Box::pin(read_party_levels(context.io, cancel)).await;
+    // 12-16 (task 182): in live mode, also capture one bounded read-only state snapshot for
+    // failed/blocked `station.end` and `blocked`. `capture_failure_state` returns `None` when no
+    // capture is configured (simulated execution).
+    let failure_state = if is_failed_or_blocked {
+        Box::pin(context.capture_failure_state(cancel)).await
+    } else {
+        None
+    };
     record_level_changes(
         context,
         station,
@@ -3382,6 +3392,7 @@ pub async fn run_station(
     end_event.evidence = Some(evidence_rows);
     end_event.note = Some(outcome_detail(&outcome).to_owned());
     end_event.ms = Some(Some((context.io.now() - started).max(0.0)));
+    end_event.state = failure_state.clone();
     context.log.record(end_event);
     if let StationOutcome::NeedsHandling(value) = &outcome {
         let mut blocked = RunEventInput::new(RunEventType::Blocked);
@@ -3391,6 +3402,7 @@ pub async fn run_station(
         blocked.station = Some(station.index);
         blocked.reason = Some(value.need.as_str().to_owned());
         blocked.note = Some(value.detail.clone());
+        blocked.state = failure_state;
         context.log.record(blocked);
     }
     if handed_off && let Some(handoff_to) = handoff_to.as_ref() {

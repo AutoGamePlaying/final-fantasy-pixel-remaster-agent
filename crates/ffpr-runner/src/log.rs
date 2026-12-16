@@ -169,6 +169,118 @@ impl fmt::Display for RunStationResult {
     }
 }
 
+/// Map position recorded in a live failure/block snapshot.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FailureMapState {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub id: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cell: Option<[i64; 2]>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub facing: Option<String>,
+}
+
+/// Dialog or choice window text recorded in a live failure/block snapshot.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FailureDialogState {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub speaker: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub lines: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub options: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cursor: Option<i64>,
+}
+
+/// One enemy row recorded in a live battle failure/block snapshot.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FailureBattleEnemy {
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hp: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_hp: Option<i64>,
+}
+
+/// Battle summary recorded in a live failure/block snapshot when in combat.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FailureBattleState {
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub enemies: Vec<FailureBattleEnemy>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub actor: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub turn_order: Vec<String>,
+}
+
+/// One party member row recorded in a live failure/block snapshot.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FailurePartyMember {
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub level: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hp: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_hp: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mp: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_mp: Option<i64>,
+    #[serde(default)]
+    pub status: Vec<String>,
+}
+
+/// One inventory row recorded in a live failure/block snapshot.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FailureItem {
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub count: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub important: Option<bool>,
+}
+
+/// One recent virtual-gamepad input recorded in a live failure/block snapshot.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RecentInputRecord {
+    pub key: String,
+    pub at: String,
+}
+
+/// Read-only live game state snapshot attached to `blocked` and failed/blocked `station.end`
+/// events (task 182, live execution only).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FailureGameState {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub screen: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub map: Option<FailureMapState>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dialog: Option<FailureDialogState>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub battle: Option<FailureBattleState>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub party: Option<Vec<FailurePartyMember>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gil: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub items: Option<Vec<FailureItem>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub recent_inputs: Option<Vec<RecentInputRecord>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+}
+
 /// Event input passed to [`RunLogSink::record`].
 ///
 /// For nullable optional payload fields (`Option<Option<T>>`), `None` omits the key from JSON
@@ -221,6 +333,8 @@ pub struct RunEventInput {
     pub skipped: Option<Vec<i64>>,
     /// `run.end`: battles the reports counted (including grind fights).
     pub battles: Option<i64>,
+    /// Live-only read-only game state snapshot on `blocked` and failed/blocked `station.end`.
+    pub state: Option<FailureGameState>,
 }
 
 impl RunEventInput {
@@ -261,20 +375,23 @@ impl RunEventInput {
             from: None,
             skipped: None,
             battles: None,
+            state: None,
         }
     }
 }
 
 /// One line of the structured run log.
 ///
-/// Context fields (`at`, `run`, `chapter`, `segment`, `section`, `station`, `type`) are filled by
-/// [`RunLogger::record`]; payload fields are emitted only when present. When deserialized from an
-/// existing JSONL line, the original key order and any extra fields are retained so parsing and
-/// re-serializing stays byte-for-byte identical.
+/// Context fields (`at`, `run`, optional `agpRun`, `chapter`, `segment`, `section`, `station`,
+/// `type`) are filled by [`RunLogger::record`]; payload fields are emitted only when present. When
+/// deserialized from an existing JSONL line, the original key order and any extra fields are
+/// retained so parsing and re-serializing stays byte-for-byte identical.
 #[derive(Debug, Clone)]
 pub struct RunEvent {
     pub at: String,
     pub run: String,
+    /// Optional AGP session run ID (`agpRun`), omitted when executed outside an AGP session.
+    pub agp_run: Option<String>,
     pub chapter: Option<i64>,
     pub segment: Option<i64>,
     pub section: Option<String>,
@@ -320,6 +437,8 @@ pub struct RunEvent {
     pub skipped: Option<Vec<i64>>,
     /// `run.end`: battles the reports counted (including grind fights).
     pub battles: Option<i64>,
+    /// Live-only read-only game state snapshot on `blocked` and failed/blocked `station.end`.
+    pub state: Option<FailureGameState>,
     extra: BTreeMap<String, Value>,
     field_order: Option<Vec<String>>,
 }
@@ -337,6 +456,7 @@ impl RunEvent {
         Self {
             at,
             run,
+            agp_run: None,
             chapter: input.chapter.or(default_chapter),
             segment: input.segment.or(default_segment),
             section: input.section.or(default_section),
@@ -371,6 +491,7 @@ impl RunEvent {
             from: input.from,
             skipped: input.skipped,
             battles: input.battles,
+            state: input.state,
             extra: BTreeMap::new(),
             field_order: None,
         }
@@ -390,6 +511,7 @@ impl RunEvent {
         match key {
             "at" => map.serialize_entry("at", &self.at),
             "run" => map.serialize_entry("run", &self.run),
+            "agpRun" => serialize_opt(map, "agpRun", self.agp_run.as_ref()),
             "chapter" if always_emit_context || self.chapter.is_some() => {
                 map.serialize_entry("chapter", &self.chapter)
             }
@@ -432,6 +554,7 @@ impl RunEvent {
             "from" => serialize_nullable(map, "from", self.from.as_ref()),
             "skipped" => serialize_opt(map, "skipped", self.skipped.as_ref()),
             "battles" => serialize_opt(map, "battles", self.battles.as_ref()),
+            "state" => serialize_opt(map, "state", self.state.as_ref()),
             _ => {
                 if let Some(value) = self.extra.get(key) {
                     map.serialize_entry(key, value)
@@ -447,6 +570,7 @@ impl PartialEq for RunEvent {
     fn eq(&self, other: &Self) -> bool {
         self.at == other.at
             && self.run == other.run
+            && self.agp_run == other.agp_run
             && self.chapter == other.chapter
             && self.segment == other.segment
             && self.section == other.section
@@ -481,17 +605,19 @@ impl PartialEq for RunEvent {
             && self.from == other.from
             && self.skipped == other.skipped
             && self.battles == other.battles
+            && self.state == other.state
             && self.extra == other.extra
     }
 }
 
 /// Header fields always emitted first on newly recorded events, matching `RunLogger.record`.
-const HEADER_KEYS: [&str; 7] = [
-    "at", "run", "chapter", "segment", "section", "station", "type",
+/// `agpRun` is placed directly after `run` and omitted when absent.
+const HEADER_KEYS: [&str; 8] = [
+    "at", "run", "agpRun", "chapter", "segment", "section", "station", "type",
 ];
 
 /// Fallback payload key order matching `RunEventInput` declaration order in `src/runner/log.ts`.
-const ALL_PAYLOAD_KEYS: [&str; 29] = [
+const ALL_PAYLOAD_KEYS: [&str; 30] = [
     "status",
     "ms",
     "fallbacks",
@@ -521,6 +647,7 @@ const ALL_PAYLOAD_KEYS: [&str; 29] = [
     "from",
     "skipped",
     "battles",
+    "state",
 ];
 
 /// Default payload field order per event type, matching the object literal insertion order of the
@@ -534,10 +661,10 @@ const fn default_payload_order(event_type: RunEventType) -> &'static [&'static s
         RunEventType::StationStart => &["do", "to", "map", "cell", "attempt"],
         RunEventType::StationEnd => &[
             "status", "result", "do", "to", "map", "cell", "evidence", "note", "reason", "ms",
-            "attempt",
+            "attempt", "state",
         ],
         RunEventType::Fallback => &["kind", "attempt", "reason", "note"],
-        RunEventType::Blocked => &["reason", "note"],
+        RunEventType::Blocked => &["reason", "note", "state"],
         RunEventType::Battle => &["kind", "enemies", "won", "ms", "note", "map"],
         RunEventType::Chest => &[
             "item", "opened", "count", "note", "map", "cell", "result", "reason",
@@ -712,6 +839,7 @@ fn next_opt_i64_vec<'de, A: MapAccess<'de>>(map: &mut A) -> Result<Option<Vec<i6
 struct RunEventBuilder {
     at: Option<String>,
     run: Option<String>,
+    agp_run: Option<String>,
     chapter: Option<i64>,
     segment: Option<i64>,
     section: Option<String>,
@@ -746,6 +874,7 @@ struct RunEventBuilder {
     from: Option<Option<i64>>,
     skipped: Option<Vec<i64>>,
     battles: Option<i64>,
+    state: Option<FailureGameState>,
     extra: BTreeMap<String, Value>,
     field_order: Vec<String>,
 }
@@ -766,6 +895,7 @@ impl RunEventBuilder {
         match key.as_str() {
             "at" => self.at = Some(map.next_value()?),
             "run" => self.run = Some(map.next_value()?),
+            "agpRun" => self.agp_run = map.next_value()?,
             "chapter" => self.chapter = next_opt_i64(map)?,
             "segment" => self.segment = next_opt_i64(map)?,
             "section" => self.section = map.next_value()?,
@@ -800,6 +930,7 @@ impl RunEventBuilder {
             "from" => self.from = Some(next_opt_i64(map)?),
             "skipped" => self.skipped = next_opt_i64_vec(map)?,
             "battles" => self.battles = next_opt_i64(map)?,
+            "state" => self.state = map.next_value()?,
             _ => {
                 self.extra.insert(key, map.next_value()?);
             }
@@ -814,6 +945,7 @@ impl RunEventBuilder {
         Ok(RunEvent {
             at,
             run,
+            agp_run: self.agp_run,
             chapter: self.chapter,
             segment: self.segment,
             section: self.section,
@@ -848,6 +980,7 @@ impl RunEventBuilder {
             from: self.from,
             skipped: self.skipped,
             battles: self.battles,
+            state: self.state,
             extra: self.extra,
             field_order: Some(self.field_order),
         })
@@ -956,6 +1089,10 @@ pub fn is_run_event(value: &Value) -> bool {
     };
     at.is_string()
         && run.is_string()
+        && matches!(
+            event.get("agpRun"),
+            None | Some(Value::Null) | Some(Value::String(_))
+        )
         && RunEventType::parse(event_type).is_some()
         && is_optional_number(event.get("chapter"))
         && is_optional_number(event.get("segment"))
@@ -1012,6 +1149,7 @@ pub trait RunLogSink: Send + Sync {
 }
 
 struct LoggerContext {
+    agp_run: Option<String>,
     chapter: Option<i64>,
     segment: Option<i64>,
     section: Option<String>,
@@ -1078,6 +1216,7 @@ impl RunLogger {
                 file,
                 run,
                 context: Mutex::new(LoggerContext {
+                    agp_run: None,
                     chapter: options.chapter,
                     segment: options.segment,
                     section: options.section,
@@ -1104,6 +1243,30 @@ impl RunLogger {
 
     pub fn run(&self) -> &str {
         &self.inner.run
+    }
+
+    /// Attaches an AGP session run ID (`agpRun`) to every line written by this logger.
+    pub fn with_agp_run(self, agp_run: Option<String>) -> Self {
+        self.set_agp_run(agp_run);
+        self
+    }
+
+    pub fn agp_run(&self) -> Option<String> {
+        self.inner
+            .context
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .agp_run
+            .clone()
+    }
+
+    pub fn set_agp_run(&self, agp_run: Option<String>) {
+        let normalized = agp_run.filter(|value| !value.trim().is_empty());
+        self.inner
+            .context
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .agp_run = normalized;
     }
 
     pub fn chapter(&self) -> Option<i64> {
@@ -1158,15 +1321,20 @@ impl RunLogger {
     /// Serializes `input` with the logger's timestamp, run ID, and default context, and enqueues
     /// an ordered append to the JSONL file.
     pub fn record(&self, input: RunEventInput) {
-        let (chapter, segment, section) = {
+        let (agp_run, chapter, segment, section) = {
             let ctx = self
                 .inner
                 .context
                 .lock()
                 .unwrap_or_else(|poisoned| poisoned.into_inner());
-            (ctx.chapter, ctx.segment, ctx.section.clone())
+            (
+                ctx.agp_run.clone(),
+                ctx.chapter,
+                ctx.segment,
+                ctx.section.clone(),
+            )
         };
-        let event = RunEvent::from_input(
+        let mut event = RunEvent::from_input(
             format_iso_millis((self.inner.now)()),
             self.inner.run.clone(),
             chapter,
@@ -1174,6 +1342,7 @@ impl RunLogger {
             section,
             input,
         );
+        event.agp_run = agp_run;
         let mut line = match serde_json::to_string(&event) {
             Ok(serialized) => serialized,
             Err(error) => {
@@ -1819,5 +1988,135 @@ mod tests {
             serde_json::to_string(&legacy[1]).expect("re-serialize line2"),
             line2
         );
+    }
+
+    #[tokio::test]
+    async fn agp_run_follows_run_when_present_and_is_omitted_when_absent() {
+        let directory = TempDir::new("agp-run");
+        let with_id_file = directory.path().join("with-agp.jsonl");
+        let fixed_time = utc_dt(2026, Month::December, 16, 12, 0, 0, 0);
+        let logger = RunLogger::new(RunLoggerOptions {
+            file: Some(with_id_file.clone()),
+            run: Some("r1".to_owned()),
+            chapter: Some(1),
+            now: Some(Box::new(move || fixed_time)),
+            ..RunLoggerOptions::new("ff5")
+        })
+        .with_agp_run(Some("agp-run-42".to_owned()));
+
+        logger.record(RunEventInput {
+            note: Some("开始".to_owned()),
+            ..RunEventInput::new(RunEventType::RunStart)
+        });
+        logger.record(RunEventInput {
+            status: Some("done".to_owned()),
+            ..RunEventInput::new(RunEventType::RunEnd)
+        });
+        logger.flush().await;
+
+        let body = tokio::fs::read_to_string(&with_id_file)
+            .await
+            .expect("read with-agp log");
+        let lines: Vec<&str> = body.lines().collect();
+        assert_eq!(lines.len(), 2);
+        for line in &lines {
+            assert!(
+                line.starts_with(
+                    r#"{"at":"2026-12-16T12:00:00.000Z","run":"r1","agpRun":"agp-run-42","chapter":1,"#
+                ),
+                "unexpected agpRun placement: {line}"
+            );
+            let parsed: Value = serde_json::from_str(line).expect("valid json");
+            assert!(is_run_event(&parsed));
+        }
+        let events = read_run_events(&with_id_file).await.expect("parse events");
+        assert_eq!(events.len(), 2);
+        assert_eq!(events[0].agp_run.as_deref(), Some("agp-run-42"));
+        assert_eq!(events[1].agp_run.as_deref(), Some("agp-run-42"));
+
+        let without_id_file = directory.path().join("without-agp.jsonl");
+        let cli_logger = RunLogger::new(RunLoggerOptions {
+            file: Some(without_id_file.clone()),
+            run: Some("r2".to_owned()),
+            chapter: Some(1),
+            now: Some(Box::new(move || fixed_time)),
+            ..RunLoggerOptions::new("ff5")
+        });
+        cli_logger.record(RunEventInput::new(RunEventType::RunStart));
+        cli_logger.flush().await;
+
+        let cli_body = tokio::fs::read_to_string(&without_id_file)
+            .await
+            .expect("read cli log");
+        assert!(!cli_body.contains("agpRun"), "{cli_body}");
+        let cli_events = read_run_events(&without_id_file)
+            .await
+            .expect("parse cli events");
+        assert_eq!(cli_events[0].agp_run, None);
+    }
+
+    #[tokio::test]
+    async fn failure_state_serializes_and_round_trips_on_blocked_and_station_end() {
+        let directory = TempDir::new("failure-state");
+        let file = directory.path().join("run-ff5.jsonl");
+        let fixed_time = utc_dt(2026, Month::December, 16, 12, 0, 0, 0);
+        let logger = RunLogger::new(RunLoggerOptions {
+            file: Some(file.clone()),
+            run: Some("r1".to_owned()),
+            chapter: Some(1),
+            now: Some(Box::new(move || fixed_time)),
+            ..RunLoggerOptions::new("ff5")
+        });
+        let snapshot = super::FailureGameState {
+            screen: Some("battle".to_owned()),
+            map: Some(super::FailureMapState {
+                id: Some(101),
+                cell: Some([12, 8]),
+                facing: Some("Right".to_owned()),
+            }),
+            dialog: None,
+            battle: Some(super::FailureBattleState {
+                enemies: vec![super::FailureBattleEnemy {
+                    name: "哥布林".to_owned(),
+                    hp: Some(15),
+                    max_hp: Some(20),
+                }],
+                actor: Some("巴兹".to_owned()),
+                turn_order: vec!["巴兹".to_owned(), "蕾娜".to_owned()],
+            }),
+            party: Some(vec![super::FailurePartyMember {
+                name: "巴兹".to_owned(),
+                level: Some(3),
+                hp: Some(45),
+                max_hp: Some(50),
+                mp: Some(10),
+                max_mp: Some(10),
+                status: vec!["毒".to_owned()],
+            }]),
+            gil: Some(250),
+            items: Some(vec![super::FailureItem {
+                name: "恢复剂".to_owned(),
+                count: Some(4),
+                important: None,
+            }]),
+            recent_inputs: Some(vec![super::RecentInputRecord {
+                key: "Enter".to_owned(),
+                at: "2026-12-16T11:59:59.500Z".to_owned(),
+            }]),
+            error: None,
+        };
+        logger.record(RunEventInput {
+            segment: Some(0),
+            station: Some(1),
+            status: Some("failed".to_owned()),
+            result: Some(RunStationResult::Failed),
+            state: Some(snapshot.clone()),
+            ..RunEventInput::new(RunEventType::StationEnd)
+        });
+        logger.flush().await;
+
+        let events = read_run_events(&file).await.expect("parse failure state");
+        assert_eq!(events.len(), 1);
+        assert_eq!(events[0].state, Some(snapshot));
     }
 }
